@@ -7,7 +7,7 @@ namespace DMNoteKeyViewer.Core
 {
     /// <summary>
     /// 보조키 (이 모드 전용): 누르면 키는 그대로 있고 그 키 자리에서 노트만 올라와요.
-    /// 키 요소의 subNote = { key: "SPACE", note…: 보조키 노트 설정 }. 노트 설정 이름은 키의 것과 같아요.
+    /// 키 요소의 subNote = { key: "SPACE" (여러 개면 keys: [..], match: "all" = 모두 눌러야), note…: 보조키 노트 설정 }. 노트 설정 이름은 키의 것과 같아요.
     /// </summary>
     public static class SubNote
     {
@@ -17,22 +17,42 @@ namespace DMNoteKeyViewer.Core
 
         public static Dictionary<string, object> Get(object raw) { return J.Obj(raw, Name); }
 
-        /// <summary>보조키 이름 (대문자). 안 정했으면 null.</summary>
-        public static string KeyOf(object raw)
+        /// <summary>보조키 이름들 (대문자). 여러 개면 keys, 하나면 key에 있어요. 안 정했으면 빈 목록.</summary>
+        public static List<string> KeysOf(object raw)
         {
-            string s = J.Str(Get(raw), "key");
-            return string.IsNullOrEmpty(s) || s.Trim().Length == 0 ? null : s.Trim().ToUpperInvariant();
+            var o = new List<string>(); var s = Get(raw); if (s == null) return o;
+            var many = J.Arr(s, "keys");
+            if (many != null) foreach (var m in many) Add(o, m as string);
+            if (o.Count == 0) Add(o, J.Str(s, "key"));
+            return o;
         }
 
-        /// <summary>보조키를 정해요. 처음이면 지금 키의 노트 모양을 그대로 베껴서 시작해요.</summary>
-        public static void Set(Dictionary<string, object> raw, string label)
+        static void Add(List<string> o, string s)
+        {
+            s = s == null ? "" : s.Trim().ToUpperInvariant();
+            if (s.Length > 0 && !o.Contains(s)) o.Add(s);
+        }
+
+        /// <summary>첫 보조키 이름. 안 정했으면 null.</summary>
+        public static string KeyOf(object raw) { var l = KeysOf(raw); return l.Count > 0 ? l[0] : null; }
+
+        /// <summary>묶은 보조키를 모두 눌러야 노트가 올라오는지 (아니면 하나만 눌러도).</summary>
+        public static bool MatchAll(object raw) { return J.Str(Get(raw), "match") == "all"; }
+
+        /// <summary>보조키들을 정해요. 처음이면 지금 키의 노트 모양을 그대로 베껴서 시작해요. 비우면 색 같은 설정은 남겨서, 다시 정하면 그대로 돌아와요.</summary>
+        public static void SetKeys(Dictionary<string, object> raw, List<string> keys, bool all)
         {
             if (Get(raw) == null) { raw[Name] = new Dictionary<string, object>(); CopyFromKey(raw); }
-            Get(raw)["key"] = label;
+            var s = Get(raw);
+            s.Remove("key"); s.Remove("keys"); s.Remove("match");
+            if (keys.Count > 0) s["key"] = keys[0];
+            if (keys.Count > 1) { var l = new List<object>(); foreach (var k in keys) l.Add(k); s["keys"] = l; }
+            if (all) s["match"] = "all";
         }
 
-        /// <summary>보조키를 비워요. 색 같은 설정은 남겨서, 다시 정하면 그대로 돌아와요.</summary>
-        public static void Clear(Dictionary<string, object> raw) { var s = Get(raw); if (s != null) s.Remove("key"); }
+        public static void Set(Dictionary<string, object> raw, string label) { SetKeys(raw, new List<string> { label }, MatchAll(raw)); }
+
+        public static void Clear(Dictionary<string, object> raw) { if (Get(raw) != null) SetKeys(raw, new List<string>(), false); }
 
         /// <summary>노트 모양을 기본 키와 같게.</summary>
         public static void CopyFromKey(Dictionary<string, object> raw)
@@ -55,9 +75,9 @@ namespace DMNoteKeyViewer.Core
         /// <summary>노트 계산에 쓸 가짜 키. 보조키가 없거나 노트를 껐으면 null.</summary>
         public static KeyElement Element(KeyElement k)
         {
-            string key = KeyOf(k.Raw); if (key == null) return null;
-            var s = new KeyElement { Index = k.Index, Id = k.Id, X = k.X, Y = k.Y, W = k.W, H = k.H, Rotation = k.Rotation, Z = k.Z, Raw = Merge(k.Raw) };
-            s.Names.Add(key);
+            var names = KeysOf(k.Raw); if (names.Count == 0) return null;
+            var s = new KeyElement { Index = k.Index, Id = k.Id, X = k.X, Y = k.Y, W = k.W, H = k.H, Rotation = k.Rotation, Z = k.Z, Raw = Merge(k.Raw), MatchAll = MatchAll(k.Raw) };
+            s.Names.AddRange(names);
             return s.HasNotes ? s : null;
         }
 

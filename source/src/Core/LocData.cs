@@ -1005,6 +1005,7 @@ namespace DMNoteKeyViewer.Core
             new[] { "기본 키", "Main key", "主键", "基本キー" },
             new[] { "노트 고르기", "Notes of", "选择音符", "ノートを選ぶ" },
             new[] { "보조키 (노트만)", "Sub key (notes only)", "辅助键（仅音符）", "補助キー（ノートのみ）" },
+            new[] { "보조키 매핑 상세", "Sub key mapping", "辅助键映射详情", "補助キーのマッピング詳細" },
             new[] { "보조키만 노트 설정 따로", "Own note settings for sub key", "仅此辅助键单独设置音符", "この補助キーだけノート設定を別に" },
             new[] { "기본 키와 같게", "Same as main key", "与主键相同", "基本キーと同じにする" },
             new[] { "기본 키의 노트 설정을 그대로 가져왔어요", "Copied the main key's note settings", "已复制主键的音符设置", "基本キーのノート設定をコピーしました" },

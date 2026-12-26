@@ -830,6 +830,12 @@ static class T {
       Eq("sub note", skIdle + "|" + skN(1.2), "|23/20 140/60");
       Eq("sub not pressed", skS.Stats.Total + " " + skS.TrackOf(0).Width + " " + skS.TrackOf(0, true).Width + " " + (skS.TrackOf(2) == null) + " " + (skS.TrackOf(2, true) != null) + " " + (skS.TrackOf(1, true) == null) + " " + string.Join(",", skS.SubLabels()), "0 60 20 True True True SPACE,SPACE");
       skE("A", true, 20); skE("A", false, 20.05); Eq("main note", skN(20.2) + " " + skS.Stats.Total, "3/60 1");
+      { // 여러 개 묶기
+        Func<bool,string> skM = skAll => { SubNote.SetKeys(skA, new List<string> { "F", "G" }, skAll); SubNote.Clear(skD); skS = new Scene(skP, "4key", 1f, new SizeGfx(), new BakeCache(), 0f) { NotesEnabled = true };
+          skE("G", true, 1); skE("G", false, 1.05); string skR1 = skN(1.2); skE("F", true, 20); skE("G", true, 20.02); skE("F", false, 20.08); skE("G", false, 20.08); return skR1 + "|" + skN(20.2) + "|" + skS.Stats.Total; };
+        Eq("sub any", skM(false), "23/20|23/20|0"); Eq("sub all", skM(true), "|23/20|0");
+        Eq("sub keys", string.Join(",", SubNote.KeysOf(Json.Parse(Json.Write(skA)))) + " " + SubNote.MatchAll(skA) + " " + SubNote.KeyOf(skA), "F,G True F");
+      }
       SubNote.Clear(skA); Eq("sub cleared", (SubNote.KeyOf(skA) == null) + " " + J.Str(SubNote.Get(skA), "noteColor"), "True #0000ff"); SubNote.Set(skA, "F"); Eq("sub back", SubNote.KeyOf(skA) + " " + J.Str(SubNote.Get(skA), "noteColor"), "F #0000ff");
       SubNote.CopyFromKey(skA); Eq("sub same", J.Str(SubNote.Get(skA), "noteColor") + " " + (J.Raw(SubNote.Get(skA), "noteWidth") == null) + " " + SubNote.KeyOf(skA), "#ff0000 True F");
     }

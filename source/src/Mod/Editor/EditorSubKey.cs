@@ -40,7 +40,7 @@ namespace DMNoteKeyViewer
             bool has = SubNote.KeyOf(own) != null;
             if (subView)
             {
-                if (!Multi) c.Rows.Add(SubKeyRow(own));
+                if (!Multi) { c.Rows.Add(SubKeyRow(own)); c.Rows.Add(SubBtn("보조키 매핑 상세", SubPop.SubMapping)); }
                 if (has) c.Rows.Add(new Row { Kind = RK.Button, Label = "기본 키와 같게", Suffix = "초기화", Click = () => { CloseSub(); SubNote.CopyFromKey(own); Changed(); Toast("기본 키의 노트 설정을 그대로 가져왔어요"); } });
             }
             cards.Add(c);
@@ -49,8 +49,8 @@ namespace DMNoteKeyViewer
 
         void DrawSubKeyMap(float right, float y, Dictionary<string, object> el)
         {
-            string key = SubNote.KeyOf(el); bool cap = capturing && captureCb != null;
-            string name = cap ? "키 입력…" : key != null ? KeyLabels.Display(key) : "없음";
+            var keys = SubNote.KeysOf(el); string key = keys.Count > 0 ? keys[0] : null; bool cap = capturing && captureCb != null && !captureAppend;
+            string name = cap ? "키 입력…" : key != null ? KeyLabels.Display(key) + (keys.Count > 1 ? " +" + (keys.Count - 1) : "") : "없음";
             if (key != null && !cap)
             {
                 var x = Ui.R(right - 18, y + 7, 18, 18);
@@ -64,17 +64,27 @@ namespace DMNoteKeyViewer
             Ui.Text(r, name, 12, key != null || cap ? Ui.Value : Ui.Dim, TextAnchor.MiddleCenter, true);
             if (!Ui.Click(r)) return;
             if (cap) { CancelCapture(); return; }
-            int index = selIndex;
             StartCapture();
-            captureCb = label =>
+            captureCb = SubKeyTaker(false);
+        }
+
+        /// <summary>누른 키를 보조키로 받아요. add: 묶음에 더하기, 아니면 (첫) 보조키를 바꾸기.</summary>
+        Action<string> SubKeyTaker(bool add)
+        {
+            int index = selIndex;
+            return label =>
             {
                 var t = El();
                 if (t == null || selKind != 0 || selIndex != index) return;
                 foreach (var k in MapKeys()) if (string.Equals(k, label, StringComparison.OrdinalIgnoreCase)) { Toast("이 키에 이미 묶인 키예요"); return; }
-                bool first = SubNote.Get(t) == null;
-                SubNote.Set(t, label);
+                var list = SubNote.KeysOf(t); bool first = SubNote.Get(t) == null, many = !add && list.Count > 1;
+                if (list.Contains(label.ToUpperInvariant())) { if (add || many) Toast("이미 묶인 키예요"); return; }
+                if (add || list.Count == 0) list.Add(label); else list[0] = label;
+                SubNote.SetKeys(t, list, SubNote.MatchAll(t));
                 Changed(false);
-                Toast(first && !subView ? "보조키를 정했어요. [노트] 탭의 [보조키]에서 색을 따로 정할 수 있어요" : Loc.F("보조키를 {0}(으)로 정했어요", KeyLabels.Display(label)));
+                string name = KeyLabels.Display(label);
+                Toast(first && !subView ? "보조키를 정했어요. [노트] 탭의 [보조키]에서 색을 따로 정할 수 있어요"
+                    : add && list.Count > 1 ? Loc.F("{0} 키를 추가했어요", name) : many ? Loc.F("첫 키를 {0}(으)로 바꿨어요", name) : Loc.F("보조키를 {0}(으)로 정했어요", name));
             };
         }
 
@@ -83,7 +93,7 @@ namespace DMNoteKeyViewer
         {
             var a = SubNote.Get(before); var b = SubNote.Get(el); var t = SubNote.Get(to);
             if (a == null || b == null || t == null || SubNote.KeyOf(to) == null) return;
-            var names = new HashSet<string>(a.Keys); names.UnionWith(b.Keys); names.Remove("key");
+            var names = new HashSet<string>(a.Keys); names.UnionWith(b.Keys); names.Remove("key"); names.Remove("keys"); names.Remove("match");
             foreach (var n in names)
             {
                 object x, y; bool hx = a.TryGetValue(n, out x), hy = b.TryGetValue(n, out y);

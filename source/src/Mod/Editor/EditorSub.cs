@@ -22,7 +22,7 @@ namespace DMNoteKeyViewer
     /// </summary>
     public sealed partial class EditorWindow
     {
-        public enum SubPop { None, Mapping, Shadow, Image, Sound, Motion, Sprite, TextShadow, CounterShadow, NoteImage }
+        public enum SubPop { None, Mapping, Shadow, Image, Sound, Motion, Sprite, TextShadow, CounterShadow, NoteImage, SubMapping }
 
         SubPop sub;
         Rect subRect;
@@ -60,7 +60,7 @@ namespace DMNoteKeyViewer
             return row;
         }
 
-        float SubWidth() { return sub == SubPop.Mapping ? 170 : sub == SubPop.Sprite ? 210 : 190; }
+        float SubWidth() { return sub == SubPop.Mapping || sub == SubPop.SubMapping ? 170 : sub == SubPop.Sprite ? 210 : 190; }
 
         /// <summary>작은 값 칸 한 줄 (칸 26 + 슬라이더).</summary>
         const float PairH = 44;
@@ -78,6 +78,7 @@ namespace DMNoteKeyViewer
             switch (sub)
             {
                 case SubPop.Mapping: return 10 + 30 + 10 + (MapKeys().Count + 1) * 30 + 8 + 10;
+                case SubPop.SubMapping: return 10 + 30 + 10 + (SubNote.KeysOf(El()).Count + 1) * 30 + 8 + 10;
                 case SubPop.Shadow: return 10 + 30 + 10 + RowPlain + RowXY + RowNum + 8 + 10;
                 case SubPop.TextShadow: case SubPop.CounterShadow: return 10 + 2 * RowPlain + RowXY + 8 + 16 + 10;
                 case SubPop.Image: return ImageRest + ImagePv;
@@ -104,6 +105,7 @@ namespace DMNoteKeyViewer
             switch (sub)
             {
                 case SubPop.Mapping: DrawMapping(e, el, sx, sy, w); break;
+                case SubPop.SubMapping: DrawMapping(e, el, sx, sy, w, true); break;
                 case SubPop.Shadow: DrawShadow(e, el, sx, sy, w); break;
                 case SubPop.TextShadow: DrawTextShadow(el, sx, sy, w, false); break;
                 case SubPop.CounterShadow: DrawTextShadow(el, sx, sy, w, true); break;
@@ -176,13 +178,14 @@ namespace DMNoteKeyViewer
             Changed(false);
         }
 
-        void DrawMapping(Event e, Dictionary<string, object> el, float x, float y, float w)
+        void DrawMapping(Event e, Dictionary<string, object> el, float x, float y, float w, bool subKey = false)
         {
-            var list = MapKeys();
-            string match = MapMatch();
+            var list = subKey ? SubNote.KeysOf(el) : MapKeys();
+            string match = subKey ? (SubNote.MatchAll(el) ? "all" : "any") : MapMatch();
+            Action<List<string>, string> write = (l, m) => { if (subKey) { SubNote.SetKeys(el, l, m == "all"); Changed(false); } else WriteMap(l, m); };
             int cur = match == "all" ? 1 : 0;
             int pick = Seg2(x + 10, y + 10, w - 20, "개별 입력", "동시 입력", cur);
-            if (pick != cur) { WriteMap(list, pick == 1 ? "all" : "any"); Toast(pick == 1 ? "모두 동시에 눌러야 반응" : "하나만 눌러도 반응"); }
+            if (pick != cur) { write(list, pick == 1 ? "all" : "any"); Toast(pick == 1 ? "모두 동시에 눌러야 반응" : "하나만 눌러도 반응"); }
 
             float cy = y + 50, cw = w - 20;
             var card = Ui.R(x + 10, cy, cw, (list.Count + 1) * 30 + 8);
@@ -198,12 +201,12 @@ namespace DMNoteKeyViewer
                 {
                     var xr = Ui.R(x + 10 + cw - 28, ry + 7, 16, 16);
                     Ui.IconAt(Ui.R(x + 10 + cw - 26, ry + 9, 12, 12), "close", Ui.Dim);
-                    if (Ui.Click(xr)) { list.RemoveAt(i); WriteMap(list, match); return; }
+                    if (Ui.Click(xr)) { list.RemoveAt(i); write(list, match); return; }
                 }
                 ry += 30;
             }
             var ar = Ui.R(x + 14, ry, cw - 8, 30);
-            bool waiting = capturing && captureAppend;
+            bool waiting = capturing && captureAppend && subKey == (captureCb != null);
             if (waiting) Ui.Box(ar, Ui.Hex("#3a2f5c"), 6, Ui.Accent, 1);
             else if (Ui.Hover(ar)) Ui.Box(ar, Ui.Hex("#2a2a2d"), 6);
             Ui.IconAt(Ui.R(x + 22, ry + 9, 12, 12), "plus", waiting ? Ui.Accent : Ui.Dim);
@@ -212,7 +215,7 @@ namespace DMNoteKeyViewer
             {
                 if (waiting) CancelCapture();
                 else if (list.Count >= 8) Toast("키는 8개까지 묶을 수 있어요");
-                else StartCapture(true);
+                else { StartCapture(true); if (subKey) captureCb = SubKeyTaker(true); }
             }
         }
 

@@ -341,7 +341,7 @@ namespace DMNoteKeyViewer
             {
                 map.Rows.Add(new Row { Kind = RK.KeyMap, Label = "키 매핑" });
                 map.Rows.Add(SubBtn("매핑 상세", SubPop.Mapping));
-                if (!Multi) map.Rows.Add(SubKeyRow(el));
+                if (!Multi) { map.Rows.Add(SubKeyRow(el)); map.Rows.Add(SubBtn("보조키 매핑 상세", SubPop.SubMapping)); }
             }
             else
             {
