@@ -817,6 +817,22 @@ static class T {
       var hv = Img.Halves(hvP, 6, 3, 16);
       Eq("halves", string.Join(" ", hv.Select(o => o.Length / 4 + "")) + " " + hv[0][0] + "," + hv[0][3] + "," + hv[0][7] + " " + hv[1][0] + "," + hv[1][3] + " " + Img.Halves(new byte[64*32*4], 64, 32, 6).Length + Img.Halves(new byte[4], 1, 1, 6).Length, "3 1 200,255,0 200,128 60");
     }
+    { // 보조키: 키는 그대로, 노트만
+      var skP = Preset.Load("{\"keys\":{\"4key\":[\"A\",\"S\",\"D\"]},\"keyPositions\":{\"4key\":[{\"id\":\"a\",\"dx\":0,\"dy\":0,\"width\":60,\"height\":60,\"noteColor\":\"#ff0000\",\"noteOffsetX\":3},{\"id\":\"s\",\"dx\":70,\"dy\":0,\"width\":60,\"height\":60},{\"id\":\"d\",\"dx\":140,\"dy\":0,\"width\":60,\"height\":60,\"noteEffectEnabled\":false}]}}");
+      var skL = J.Arr(J.Obj(skP.Root, "keyPositions"), "4key"); var skA = (Dictionary<string,object>)skL[0]; var skD = (Dictionary<string,object>)skL[2];
+      SubNote.Set(skA, "SPACE"); SubNote.Set(skD, "SPACE");
+      Eq("sub copies", J.Str(SubNote.Get(skA), "noteColor") + " " + SubNote.KeyOf(skA) + " " + J.Bool(SubNote.Get(skD), "noteEffectEnabled", false), "#ff0000 SPACE True");
+      SubNote.Get(skA)["noteColor"] = "#0000ff"; SubNote.Get(skA)["noteWidth"] = 20.0; SubNote.Get(skA)["noteOwn"] = true; SubNote.Get(skA)["noteSpeed"] = 800.0;
+      var skS = new Scene(skP, "4key", 1f, new SizeGfx(), new BakeCache(), 0f) { NotesEnabled = true };
+      Func<double,string> skN = skAt => { var skCs = new List<DrawCmd>(); skS.BuildCommands(skAt, skCs); var skO = new List<string>(); foreach (var skC in skCs) if (skC.Y < -1 && skC.W <= 60) skO.Add(skC.X.ToString("0") + "/" + skC.W.ToString("0")); return string.Join(" ", skO.Distinct()); };
+      Action<string,bool,double> skE = (skK,skDn,skT) => skS.Apply(new InputEvent { Labels = new[] { skK }, Down = skDn, Time = skT });
+      string skIdle = skN(1); skE("SPACE", true, 1); skE("SPACE", false, 1.05);
+      Eq("sub note", skIdle + "|" + skN(1.2), "|23/20 140/60");
+      Eq("sub not pressed", skS.Stats.Total + " " + skS.TrackOf(0).Width + " " + skS.TrackOf(0, true).Width + " " + (skS.TrackOf(2) == null) + " " + (skS.TrackOf(2, true) != null) + " " + (skS.TrackOf(1, true) == null) + " " + string.Join(",", skS.SubLabels()), "0 60 20 True True True SPACE,SPACE");
+      skE("A", true, 20); skE("A", false, 20.05); Eq("main note", skN(20.2) + " " + skS.Stats.Total, "3/60 1");
+      SubNote.Clear(skA); Eq("sub cleared", (SubNote.KeyOf(skA) == null) + " " + J.Str(SubNote.Get(skA), "noteColor"), "True #0000ff"); SubNote.Set(skA, "F"); Eq("sub back", SubNote.KeyOf(skA) + " " + J.Str(SubNote.Get(skA), "noteColor"), "F #0000ff");
+      SubNote.CopyFromKey(skA); Eq("sub same", J.Str(SubNote.Get(skA), "noteColor") + " " + (J.Raw(SubNote.Get(skA), "noteWidth") == null) + " " + SubNote.KeyOf(skA), "#ff0000 True F");
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

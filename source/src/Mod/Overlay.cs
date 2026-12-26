@@ -1150,6 +1150,7 @@ namespace DMNoteKeyViewer
             {
                 if (sc == null) continue;
                 foreach (var k in sc.Layout.Keys) foreach (var n in k.Names) yield return n;
+                foreach (var n in sc.SubLabels()) yield return n;
             }
         }
 

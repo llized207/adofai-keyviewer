@@ -341,6 +341,7 @@ namespace DMNoteKeyViewer
             {
                 map.Rows.Add(new Row { Kind = RK.KeyMap, Label = "키 매핑" });
                 map.Rows.Add(SubBtn("매핑 상세", SubPop.Mapping));
+                if (!Multi) map.Rows.Add(SubKeyRow(el));
             }
             else
             {
@@ -596,8 +597,10 @@ namespace DMNoteKeyViewer
             return el != null && J.Str(el, "mode", "position") != "motion" && J.Str(el, "aspect", "locked") != "free";
         }
 
-        void BuildNoteCards(List<CardDef> cards, Dictionary<string, object> el)
+        void BuildNoteCards(List<CardDef> cards, Dictionary<string, object> own)
         {
+            if (!SubCard(cards, own)) return; // 보조키를 아직 안 정했으면 정하는 칸만
+            var el = subView ? SubNote.Get(own) : own; // 아래 설정은 기본 키와 보조키가 똑같아요
             var a = new CardDef();
             a.Rows.Add(Tog("노트 효과 표시", "noteEffectEnabled", true, el));
             a.Rows.Add(Tog("Y축 자동 보정", "noteAutoYCorrection", true, el));
@@ -612,7 +615,7 @@ namespace DMNoteKeyViewer
                 GetN2 = () => J.Num(el, "noteOffsetY", 0), SetN2 = v => { el["noteOffsetY"] = Round(v); Changed(); },
             });
             var nw = Num("nw", "노트 넓이", "noteWidth", 0, "px", el, 1, 2000);
-            nw.GetN = () => J.Num(el, "noteWidth", J.Num(el, "width", 60));
+            nw.GetN = () => J.Num(el, "noteWidth", J.Num(own, "width", 60));
             b.Rows.Add(nw);
             b.Rows.Add(Drop("노트 정렬", "noteAlignment", "center", el, Opts("왼쪽", "left", "중앙", "center", "오른쪽", "right")));
             cards.Add(b);
@@ -1055,6 +1058,8 @@ namespace DMNoteKeyViewer
                 case RK.KeyMap:
                     {
                         if (row.Id == "multi") { DrawMultiKeyMap(right, y); break; }
+                        if (row.Id == "sub") { DrawSubKeyMap(right, y, el); break; }
+                        bool capturing = this.capturing && captureCb == null;
                         string name = capturing ? "키 입력…" : SelName();
                         float tw = Mathf.Max(22, Ui.TextWidth(name, 12, true) + 14);
                         var r = Ui.R(right - tw, y + 5, tw, 22);
@@ -1299,7 +1304,7 @@ namespace DMNoteKeyViewer
 
         void StartCapture(bool append = false)
         {
-            captureAppend = append;
+            captureAppend = append; captureCb = null; // 다른 키 받기를 기다리던 중이었으면 그건 그만
             capturing = true;
             captureFrom = InputHook.Now + 0.25; // 누른 마우스 클릭은 무시
             ov.InputCapture = OnCapture;

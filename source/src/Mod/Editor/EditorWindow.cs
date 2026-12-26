@@ -700,11 +700,11 @@ namespace DMNoteKeyViewer
             sc.PreviewPressed = previewDown.Count > 0 ? previewDown : null;
             sc.PreviewAnimKeys = pressPlayKeys; sc.PreviewAnimAt = pressPlayAt;
             sc.PressVisible = false;  // 키를 눌러도 눌림 모션 없음 (DM Note 편집 화면과 같음)
-            sc.PreviewNoteKeys = NoteDemo(sc); // 노트를 고치는 중이면 견본 노트
+            sc.PreviewSub = SubOpen && pop != Pop.NoteSettings; sc.PreviewNoteKeys = NoteDemo(sc); // 노트를 고치는 중이면 견본 노트
             return notes;
         }
 
-        static void GameLook(Scene sc, bool notes) { sc.NotesEnabled = notes; sc.PressVisible = true; sc.PreviewPressed = null; sc.PreviewJudge = -1; sc.PreviewNoteKeys = null; }
+        static void GameLook(Scene sc, bool notes) { sc.NotesEnabled = notes; sc.PressVisible = true; sc.PreviewPressed = null; sc.PreviewJudge = -1; sc.PreviewNoteKeys = null; sc.PreviewSub = false; }
 
         static void NoOff(Scene sc) { sc.OffKind = -1; sc.OffMany = null; sc.OffRot = 0; sc.Stretch = false; }
 

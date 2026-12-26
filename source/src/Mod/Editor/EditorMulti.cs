@@ -32,6 +32,7 @@ namespace DMNoteKeyViewer
             if (selKind != kind) propTab = 0;
             if (selKind != kind || selIndex != index) { panelScroll = 0; CancelCapture(); CloseSub(); fontPage = false; }
             selKind = kind; selIndex = index;
+            if (subView && (kind != 0 || SubNote.KeyOf(El()) == null)) { subView = false; cardsStale = true; } // 보조키가 없는 키면 기본 키 노트부터
         }
 
         /// <summary>Ctrl+클릭: 넣거나 빼기.</summary>
@@ -222,6 +223,7 @@ namespace DMNoteKeyViewer
                     if (t == null) continue;
                     foreach (var k in changed)
                     {
+                        if (k == SubNote.Name) { CopySubChange(before, el, t); continue; } // 보조키는 바뀐 설정만 (어느 키인지는 키마다 그대로)
                         if (!el.ContainsKey(k)) t.Remove(k);
                         else t[k] = Json.Parse(Json.Write(el[k]));
                     }

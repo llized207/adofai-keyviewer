@@ -707,7 +707,7 @@ namespace DMNoteKeyViewer
             if (cpRow.Track)
             {
                 // 노트 색은 노트 길 전체에 깔려요 → 길 위에
-                var t = Sc != null && selKind == 0 ? Sc.TrackOf(selIndex) : null;
+                var t = Sc != null && selKind == 0 ? Sc.TrackOf(selIndex, SubOpen) : null;
                 if (t == null) return false;
                 bw = t.Width; bh = t.Length; rot = t.Rotation;
                 float tr = rot * Mathf.Deg2Rad, mx = t.OriginX + bw / 2 - t.PivotX, my = t.OriginY - bh / 2 - t.PivotY;

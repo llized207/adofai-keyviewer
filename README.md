@@ -86,6 +86,7 @@ Ctrl+F10 → [프리셋] → [편집 열기]로 DM Note의 편집 화면을 참�
 - 키 묶기: 칸 하나에 키보드 키를 여러 개 (하나만 눌러도 / 다 눌러야), 같은 키를 여러 칸에
 - 키: 기본/눌림 모양(글자·색·그림자·이미지까지 따로), 누르는 애니메이션, 픽셀 모양, 꾸미기(키에 이미지·그림·글자 붙이기), 그라데이션, 테두리, 둥근 모서리, 그림자, 글자 테두리, 회전, 이미지(replace/overlay, 맞춤, 변환, 누르면 입힐 색과 진하기)
 - 노트: 속도, 트랙 높이, 위쪽 페이드, 자동 Y 보정, 너비·정렬·오프셋, 색·불투명도·그라데이션(각도까지, 빛 번짐도), 테두리, 빛 번짐, 이미지(한 장 / 반복 / 늘리기). 고치는 동안 고른 키에서 견본 노트가 계속 올라와요. 속도·높이·페이드 같은 노트 설정을 키마다 따로 정할 수도 있어요
+- 보조키: 누르면 키는 안 눌리고 그 자리에서 노트만 올라오는 키를 키마다 하나씩 정하기 (색·이미지·속도 등은 기본 키와 따로)
 - 이미지: 원본 크기·원본 비율로 한 번에 맞추기 (이미지를 넣은 키도), 그림 모양을 따라가는 외곽선·그림자, 회전, 기준점, 포즈, whileHeld / onPress, easing
 - KPS·AVG·MAX·Total 칸: 이름·숫자 배치(안쪽/바깥), 숫자 색, 숫자 튀는 효과. 누른 횟수는 탭마다 저장
 - 키 카운터 표시, 키마다 누른 횟수 직접 정하기 (편집 창의 카운터 탭)
@@ -207,6 +208,7 @@ You can also open it with Ctrl+F10 → [Preset] → [Open editor]. It runs insid
 - Key mapping: several keyboard keys on one box (any of them / all of them), and the same key on several boxes
 - Keys: separate idle and pressed looks (text, colors, shadow and image too), press animation, pixel style, decorations (attach images, drawings and text to a key), gradients, borders, rounded corners, shadows, text outlines, rotation, images (replace/overlay, fit, transform, the color and strength of the tint when pressed)
 - Notes: speed, track height, top fade, automatic Y correction, width, alignment, offset, color, opacity, gradients (with angle, for the glow too), borders, glow, images (single / repeat / stretch). Sample notes keep flowing from the selected keys while you edit. Speed, height, fade and the other note settings can also be set per key
+- Sub key: give a key a second key that only sends up notes from its spot, without pressing the key itself (its color, image, speed and other note settings are separate)
 - Images: one-click actual size or original aspect ratio (also for keys with an image), outline and shadow that follow the picture's shape, rotation, pivot, poses, whileHeld / onPress, easing
 - KPS, AVG, MAX and Total boxes: label and number layout (inside/outside), number color, number bounce effect. Press counts are saved per tab
 - Counters on keys, with a press count you can set by hand for each key (Counter tab in the editor)

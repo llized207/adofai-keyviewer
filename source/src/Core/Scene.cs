@@ -227,6 +227,7 @@ namespace DMNoteKeyViewer.Core
             public readonly List<KeyValuePair<float, float>> Spans = new List<KeyValuePair<float, float>>();
             public NoteSettings Cfg; public float Fade; public bool OwnSpeed; // 이 키의 노트 설정 (따로 안 정했으면 탭 것)
             public DelayLine Line;
+            public KeyVis Sub; public bool IsSub; // 보조키: 노트만 있는 가짜 키 (SubNote)
         }
 
         /// <summary>키 표시 지연이 같은 키끼리 한 줄. 0번 줄은 탭 설정 (통계 칸도).</summary>
@@ -239,6 +240,7 @@ namespace DMNoteKeyViewer.Core
 
         readonly IGfx gfx;
         readonly List<KeyVis> keys = new List<KeyVis>();
+        readonly List<KeyVis> subs = new List<KeyVis>(); // 보조키 노트들
         readonly List<KeyVis> drawOrder = new List<KeyVis>();
         readonly Dictionary<string, List<KeyVis>> byLabel = new Dictionary<string, List<KeyVis>>();
         readonly List<DelayLine> lines = new List<DelayLine>();
@@ -412,7 +414,7 @@ namespace DMNoteKeyViewer.Core
         sealed class TrackBake { public TrackTextures Tex; public object Body, BodyCap, BorderCap, Glow, GlowCap, BodyCapFlip, BorderCapFlip, GlowCapFlip; }
 
         // 모양이 같은 키·트랙은 텍스처를 한 번만 구워요
-        static readonly HashSet<string> NotFaceKeys = new HashSet<string> {
+        static readonly HashSet<string> NotFaceKeys = new HashSet<string> { SubNote.Name,
             "judgeColor", "judgeOpacity", "judgeExact", "dx", "dy", "id", "count", "pressAnim", "pressAnimMs", "zIndex", "displayText", "activeDisplayText", "activeFontSize", "activeFontWeight", "activeFontBold", "activeFontItalic", "activeFontUnderline", "activeFontStrikethrough", "activeFontFamily", "activeTextShadow", "textOutline", "activeTextOutline", "counter", "className", "hidden", "layerLocked", "layerName", "groupId", "rotation",
             "soundEnabled", "soundPath", "soundVolume", "fontSize", "fontColor", "activeFontColor", "fontGradient",
             "activeFontGradient", "fontWeight", "fontBold", "fontItalic", "fontUnderline", "fontStrikethrough", "fontFamily", "textShadow" };
@@ -636,37 +638,16 @@ namespace DMNoteKeyViewer.Core
                 TrackGeom tg;
                 if (trackByKey.TryGetValue(k, out tg))
                 {
-                    v.Track = tg;
-                    v.Note = NoteStyle.Resolve(k);
-                    v.NoteImg = NoteImage.Parse(k.Raw, preset);
-                    if (v.NoteImg != null)
-                    {
-                        v.Note.Bare = !v.NoteImg.Bar && v.NoteImg.Mode != NoteImage.How.One;
-                        BakeNoteImage(v, tg, decode);
-                    }
-                    string tk = "track|" + StyleKey(k.Raw, true) + "|" + tg.Width + "x" + tg.Length + "|" + v.Fade + (v.Note.Bare ? "|bare" : "");
-                    var note = v.Note;
-                    var tgg = tg;
-                    Later(tk, () =>
-                    {
-                        var b = new TrackBake();
-                        b.Tex = NoteBaker.Bake(note, tgg.Width, tgg.Length, v.Fade, Scale);
-                        b.Body = Up(b.Tex.Body);
-                        if (b.Tex.BodyCap != null) { b.BodyCap = Up(b.Tex.BodyCap); b.BodyCapFlip = Up(b.Tex.BodyCap.FlippedY()); }
-                        if (b.Tex.BorderCap != null) { b.BorderCap = Up(b.Tex.BorderCap); b.BorderCapFlip = Up(b.Tex.BorderCap.FlippedY()); }
-                        if (b.Tex.Glow != null) b.Glow = Up(b.Tex.Glow);
-                        if (b.Tex.GlowCap != null) { b.GlowCap = Up(b.Tex.GlowCap); b.GlowCapFlip = Up(b.Tex.GlowCap.FlippedY()); }
-                        return b;
-                    }, tb =>
-                    {
-                        v.TrackTex = tb.Tex;
-                        if (tb.Tex.BodySlant) v.BodyRamp = new NoteRamp { Note = note, W = tgg.Width, H = tgg.Length, Fade = v.Fade, P1 = tgg.Width };
-                        if (tb.Tex.GlowSlant) v.GlowRamp = new NoteRamp { Note = note, W = tgg.Width, H = tgg.Length, Fade = v.Fade, P0 = -tb.Tex.GlowSize, P1 = tgg.Width + tb.Tex.GlowSize, Glow = true };
-                        v.BodyTex = tb.Body; v.BodyCapTex = tb.BodyCap; v.BorderCapTex = tb.BorderCap;
-                        v.GlowTex = tb.Glow; v.GlowCapTex = tb.GlowCap;
-                        v.BodyCapFlipTex = tb.BodyCapFlip; v.BorderCapFlipTex = tb.BorderCapFlip; v.GlowCapFlipTex = tb.GlowCapFlip;
-                    });
-                    v.Lane = new NoteLane();
+                    SetupNote(v, tg, preset, decode);
+                }
+                var sk = SubNote.Element(k);
+                var sg = sk != null ? SubNote.Track(Layout, k, sk, NoteCfg) : null;
+                if (sg != null)
+                {
+                    var sv = new KeyVis { Key = sk, IsSub = true, Cfg = NoteCfg.ForKey(sk.Raw), Line = v.Line };
+                    sv.OwnSpeed = !ReferenceEquals(sv.Cfg, NoteCfg) && J.Raw(sk.Raw, "noteSpeed") != null; sv.Fade = NoteBaker.PackFade(sv.Cfg.EffFadeTop, sv.Cfg.EffFadeBottom);
+                    SetupNote(sv, sg, preset, decode);
+                    v.Sub = sv; subs.Add(sv);
                 }
 
                 v.Label = v.Text.Text;
@@ -1431,6 +1412,12 @@ namespace DMNoteKeyViewer.Core
                     GrowRotated(grow, t.OriginX - gx, t.OriginY - t.Length - g, t.Width + 2 * gx, t.Length + 2 * g, t.Rotation, t.PivotX, t.PivotY);
                 }
             }
+            if (NotesEnabled)
+                foreach (var v in subs)
+                {
+                    var t = v.Track; float g = v.TrackTex.GlowSize, gx = v.NoteImg != null && v.NoteImg.Mode == NoteImage.How.One ? Math.Max(g, (v.NoteImg.PicW(t.Width) - t.Width) / 2) : g;
+                    GrowRotated(grow, t.OriginX - gx, t.OriginY - t.Length - g, t.Width + 2 * gx, t.Length + 2 * g, t.Rotation, t.PivotX, t.PivotY);
+                }
             foreach (var cv in cams)
             {
                 float pad = cv.BorderW + (cv.Shadow != null ? cv.Shadow.Blur + Math.Max(Math.Abs(cv.Shadow.OffsetX), Math.Abs(cv.Shadow.OffsetY)) : 0);
@@ -1615,6 +1602,14 @@ namespace DMNoteKeyViewer.Core
                 if (note) Count(heldN, label, e.Down);
                 if (any) touched.AddRange(list);
             }
+            // 보조키: 노트만 올리고 키 모양·횟수·소리는 그대로 둬요
+            if (note)
+                foreach (var v in subs)
+                {
+                    bool on = IsOn(v, heldN); if (on == v.NotePressed) continue;
+                    v.NotePressed = on;
+                    if (on) v.Lane.Press(e.Time, v.Cfg, SpeedOf(v)); else v.Lane.Release(e.Time);
+                }
             foreach (var v in touched)
             {
                 if (vis && v.Line == line)
@@ -1662,11 +1657,15 @@ namespace DMNoteKeyViewer.Core
                 if (v.NotePressed && v.Lane != null) v.Lane.Release(time);
                 v.Pressed = false; v.NotePressed = false;
             }
+            foreach (var v in subs) { if (v.NotePressed) v.Lane.Release(time); v.NotePressed = false; }
             pressedIds.Clear();
             foreach (var sv in sprites) sv.Rt.OnHeldChanged(pressedIds, time, time);
         }
 
-        public void ClearNotes() { foreach (var v in keys) if (v.Lane != null) v.Lane.Clear(); }
+        public void ClearNotes() { foreach (var v in keys) if (v.Lane != null) v.Lane.Clear(); foreach (var v in subs) v.Lane.Clear(); }
+
+        /// <summary>보조키 이름들 (판정이 엉뚱한 키에 붙지 않게).</summary>
+        public IEnumerable<string> SubLabels() { foreach (var v in subs) foreach (var n in v.Key.Names) yield return n; }
 
         static DrawCmd Tex(object tex, float x, float y, float w, float h, RGBA tint, float rot, float px, float py)
         {
@@ -1786,11 +1785,12 @@ namespace DMNoteKeyViewer.Core
                 slotKeys = new Dictionary<int, List<KeyVis>>();
                 foreach (var v in drawOrder)
                 {
-                    if (v.Lane == null) continue;
+                    if (v.Lane == null && v.Sub == null) continue;
                     int sl = NoteSlot(v);
                     List<KeyVis> l;
                     if (!slotKeys.TryGetValue(sl, out l)) slotKeys[sl] = l = new List<KeyVis>();
-                    l.Add(v);
+                    if (v.Lane != null) l.Add(v);
+                    if (v.Sub != null) l.Add(v.Sub); // 보조키 노트가 위에
                 }
             }
             List<KeyVis> keysHere;
@@ -1803,7 +1803,7 @@ namespace DMNoteKeyViewer.Core
                     var lane = v.Lane; float speed = SpeedOf(v);
                     if (!NotesEnabled)
                     {
-                        if (!PreviewNoteKeys.Contains(v.Key.Index)) continue;
+                        if (!PreviewNoteKeys.Contains(v.Key.Index) || v.IsSub != PreviewSub) continue;
                         lane = pass == 0 ? DemoLane(v, now, speed) : v.Demo;
                     }
                     if (pass == 2) { if (v.NoteImg != null && lane.Notes.Count > 0) AddNoteImage(v, now, cmds); continue; }
@@ -1842,6 +1842,42 @@ namespace DMNoteKeyViewer.Core
         // ── 노트 이미지 ──
         bool noteImages; // 이미지를 넣은 노트가 하나라도 있는지
         sealed class NoteImgBake { public object Tex; public Anim Anim; public float Aspect = 1; }
+
+        /// <summary>노트 길·모양·텍스처를 준비해요 (키와 보조키가 같이 써요).</summary>
+        void SetupNote(KeyVis v, TrackGeom tg, Preset preset, Func<EmbeddedResource, Img> decode)
+        {
+            v.Track = tg;
+            v.Note = NoteStyle.Resolve(v.Key);
+            v.NoteImg = NoteImage.Parse(v.Key.Raw, preset);
+            if (v.NoteImg != null)
+            {
+                v.Note.Bare = !v.NoteImg.Bar && v.NoteImg.Mode != NoteImage.How.One;
+                BakeNoteImage(v, tg, decode);
+            }
+            string tk = "track|" + StyleKey(v.Key.Raw, true) + "|" + tg.Width + "x" + tg.Length + "|" + v.Fade + (v.Note.Bare ? "|bare" : "");
+            var note = v.Note;
+            var tgg = tg;
+            Later(tk, () =>
+            {
+                var b = new TrackBake();
+                b.Tex = NoteBaker.Bake(note, tgg.Width, tgg.Length, v.Fade, Scale);
+                b.Body = Up(b.Tex.Body);
+                if (b.Tex.BodyCap != null) { b.BodyCap = Up(b.Tex.BodyCap); b.BodyCapFlip = Up(b.Tex.BodyCap.FlippedY()); }
+                if (b.Tex.BorderCap != null) { b.BorderCap = Up(b.Tex.BorderCap); b.BorderCapFlip = Up(b.Tex.BorderCap.FlippedY()); }
+                if (b.Tex.Glow != null) b.Glow = Up(b.Tex.Glow);
+                if (b.Tex.GlowCap != null) { b.GlowCap = Up(b.Tex.GlowCap); b.GlowCapFlip = Up(b.Tex.GlowCap.FlippedY()); }
+                return b;
+            }, tb =>
+            {
+                v.TrackTex = tb.Tex;
+                if (tb.Tex.BodySlant) v.BodyRamp = new NoteRamp { Note = note, W = tgg.Width, H = tgg.Length, Fade = v.Fade, P1 = tgg.Width };
+                if (tb.Tex.GlowSlant) v.GlowRamp = new NoteRamp { Note = note, W = tgg.Width, H = tgg.Length, Fade = v.Fade, P0 = -tb.Tex.GlowSize, P1 = tgg.Width + tb.Tex.GlowSize, Glow = true };
+                v.BodyTex = tb.Body; v.BodyCapTex = tb.BodyCap; v.BorderCapTex = tb.BorderCap;
+                v.GlowTex = tb.Glow; v.GlowCapTex = tb.GlowCap;
+                v.BodyCapFlipTex = tb.BodyCapFlip; v.BorderCapFlipTex = tb.BorderCapFlip; v.GlowCapFlipTex = tb.GlowCapFlip;
+            });
+            v.Lane = new NoteLane();
+        }
 
         /// <summary>노트 이미지를 보이는 크기로 구워요 (움직이는 이미지면 장면마다).</summary>
         void BakeNoteImage(KeyVis v, TrackGeom t, Func<EmbeddedResource, Img> decode)
@@ -1937,6 +1973,8 @@ namespace DMNoteKeyViewer.Core
 
         /// <summary>편집 창 미리보기: 노트를 안 그리는 동안에도 이 키들에서는 견본 노트가 계속 올라와요.</summary>
         public HashSet<int> PreviewNoteKeys;
+        /// <summary>견본으로 보조키 노트를 보여줘요 (아니면 기본 키 노트).</summary>
+        public bool PreviewSub;
         const double DemoCycle = 1.9;
         static readonly double[] DemoNotes = { 0, 0.06, 0.3, 0.06, 0.6, 0.06, 0.9, 0.75 }; // 시작, 길이 (초): 짧게 세 번, 길게 한 번 (빈틈 없이 되풀이)
 
@@ -2297,9 +2335,9 @@ namespace DMNoteKeyViewer.Core
         }
 
         /// <summary>편집 창: 이 키의 노트 길 (노트를 껐으면 null).</summary>
-        public TrackGeom TrackOf(int index)
+        public TrackGeom TrackOf(int index, bool sub = false)
         {
-            foreach (var v in keys) if (v.ElemKind == 0 && !v.IsStat && v.Key.Index == index) return v.Track;
+            foreach (var v in keys) if (v.ElemKind == 0 && !v.IsStat && v.Key.Index == index) return !sub ? v.Track : v.Sub != null ? v.Sub.Track : null;
             return null;
         }
 

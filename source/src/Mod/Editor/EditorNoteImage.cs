@@ -33,7 +33,7 @@ namespace DMNoteKeyViewer
 
         float NoteImageHeight()
         {
-            var el = El();
+            var el = NoteEl();
             if (string.IsNullOrEmpty(J.Str(el, "noteImage"))) return 10 + 88 + 10;
             return 10 + 88 + 8 + (NoteStretch(el) ? 1 : 2) * RowNum + 2 * RowPlain + 8 + 6 + 16 + 8;
         }
@@ -76,11 +76,11 @@ namespace DMNoteKeyViewer
         void PickNoteImage()
         {
             CommitEditIfAny();
-            int kind = selKind, index = selIndex;
+            int kind = selKind, index = selIndex; bool sv = subView;
             PickImageFile((reference, iw, ih) =>
             {
-                var el = El();
-                if (el == null || selKind != kind || selIndex != index) return; // 고르는 사이에 다른 걸 골랐으면
+                var el = NoteEl();
+                if (el == null || subView != sv || selKind != kind || selIndex != index) return; // 고르는 사이에 다른 걸 골랐으면
                 el["noteImage"] = reference;
                 if (!J.Bool(el, "noteEffectEnabled", true)) el["noteEffectEnabled"] = true; // 노트가 꺼져 있으면 안 보여서
                 Changed();

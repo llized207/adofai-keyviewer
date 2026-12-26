@@ -992,3 +992,15 @@ Ctrl+클릭: 모서리 고르기	Ctrl+click: pick corners	Ctrl+点击：选择�
 켜져 있어요. 편집 창의 추가 메뉴에 버츄얼이 나와요. 아직 다듬는 중이라 이상할 수 있어요.	On. Avatars appear in the editor's add menu. Still being polished, so expect rough edges.	已开启。编辑窗口的添加菜单中会出现虚拟形象。仍在完善中，可能会有问题。	オンです。編集ウィンドウの追加メニューにアバターが出ます。まだ調整中なので、おかしな所があるかもしれません。
 켜면 버츄얼(움직이는 2D 캐릭터, 웹캠·마이크)을 쓸 수 있어요. 아직 다듬는 중인 기능이에요.	Turn on to use avatars (a moving 2D character, webcam and mic). Still being polished.	开启后可使用虚拟形象（会动的 2D 角色、摄像头、麦克风）。该功能仍在完善中。	オンにするとアバター（動く2Dキャラクター、カメラ・マイク）が使えます。まだ調整中の機能です。
 실험적 기능이 꺼져 있어요\nCtrl+F10 → [표시]에서 켜 주세요	Experimental features are off\nTurn them on in Ctrl+F10 → [Display]	实验性功能已关闭\n请在 Ctrl+F10 → [显示] 中开启	実験的機能がオフです\nCtrl+F10 → [表示]でオンにしてください
+보조키	Sub key	辅助键	補助キー
+기본 키	Main key	主键	基本キー
+노트 고르기	Notes of	选择音符	ノートを選ぶ
+보조키 (노트만)	Sub key (notes only)	辅助键（仅音符）	補助キー（ノートのみ）
+보조키만 노트 설정 따로	Own note settings for sub key	仅此辅助键单独设置音符	この補助キーだけノート設定を別に
+기본 키와 같게	Same as main key	与主键相同	基本キーと同じにする
+기본 키의 노트 설정을 그대로 가져왔어요	Copied the main key's note settings	已复制主键的音符设置	基本キーのノート設定をコピーしました
+보조키를 지웠어요. 다시 정하면 설정이 그대로 돌아와요	Sub key removed. Set it again to get its settings back	已移除辅助键，重新设置后会恢复原有设置	補助キーを外しました。もう一度設定すると元の設定に戻ります
+이 키에 이미 묶인 키예요	Already mapped to this key	已映射到此键	このキーにすでに割り当てられています
+보조키를 정했어요. [노트] 탭의 [보조키]에서 색을 따로 정할 수 있어요	Sub key set. Give it its own colors in [Note] tab → [Sub key]	已设置辅助键，可在[音符]标签的[辅助键]中单独设置颜色	補助キーを設定しました。[ノート]タブの[補助キー]で色を別に決められます
+보조키는 키를 하나씩 골라서 정해요	Pick one key at a time to set its sub key	请逐个选择按键来设置辅助键	補助キーはキーを1つずつ選んで設定します
+보조키를 {0}(으)로 정했어요	Sub key set to {0}	辅助键已设为 {0}	補助キーを{0}に設定しました
