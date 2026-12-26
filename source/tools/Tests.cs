@@ -793,8 +793,20 @@ static class T {
         var fnN = new FaceNet(System.IO.File.ReadAllBytes("data/facenet.bin")); var fnP = new byte[320*240*4]; for (int i = 0; i < fnP.Length; i++) fnP[i] = (byte)(i * 7919 >> 5);
         Eq("face none", fnN.Track(new byte[320*240*4], 320, 240, true) + " " + fnN.Track(fnP, 320, 240, false), "False False");
       }
-      var fnZ = new FaceNet.Face { Yaw = .1f, Pitch = .2f, Roll = .05f, Eye = .3f }; var fnR = FaceNet.Relative(new FaceNet.Face { Yaw = .2f, Pitch = .3f, Roll = .05f, Eye = .1f, Mouth = .14f }, fnZ);
-      Eq("face relative", fnR.Yaw.ToString("0.00") + " " + fnR.Pitch.ToString("0.00") + " " + fnR.Roll.ToString("0.00") + " " + fnR.Eye.ToString("0.00") + " " + fnR.Mouth.ToString("0.00"), "-0.45 0.90 0.00 0.00 1.00");
+      var fnT = new FaceNet.Tracker(); var fnZ = new FaceNet.Face { Yaw = .1f, Pitch = .2f, Roll = .05f, Eye = .3f, Mouth = .02f, Wide = .4f, Lift = 0 };
+      for (int j = 0; j < 12; j++) { if (j == 11) Eq("face not ready", fnT.Ready + "", "False"); var fq = fnZ; if (j == 3) { fq.Yaw = 5; fq.Eye = 0; } fnT.Add(fq); }
+      Func<string> fnS = () => fnT.Now.Yaw.ToString("0.00") + " " + fnT.Now.Pitch.ToString("0.00") + " " + fnT.Now.Eye.ToString("0.00") + " " + fnT.Now.Mouth.ToString("0.00") + " " + fnT.Now.Happy;
+      Eq("face front", fnT.Ready + " " + fnS(), "True 0.00 0.00 1.00 0.00 False");
+      var fnQ = fnZ; fnQ.Yaw = .2f; fnQ.Pitch = .35f; fnQ.Eye = .15f; fnQ.Mouth = .132f; fnQ.Wide = .5f; fnT.Add(fnQ); Eq("face moved", fnS(), "-0.45 0.50 0.00 0.90 True");
+      fnQ = fnZ; fnQ.Wide = .4f * 1.12f; fnT.Add(fnQ); Eq("face still happy", fnT.Now.Happy + "", "True"); fnT.Add(fnZ); Eq("face calm", fnT.Now.Happy + "", "False");
+      // 시키는 움직임: 끄덕이면 위아래로 크게, 도리도리는 양옆으로, 깜빡이면 눈이 다 감겨요
+      foreach (var pw in new[] { "nod", "shake", "blink" })
+      {
+        float ax = 9, bx = -9, ay = 9, by = -9, ae = 9; var pi = new Puppet.Input { Track = true, Eye = 1 };
+        for (int j = 0; j < 120; j++) pv.Step(1 / 60f, pi); pv.Do(pw);
+        for (int j = 0; j < 85; j++) { pv.Step(1 / 60f, pi); float ox, oy, oe; pv.Peek(out ox, out oy, out oe); ax = Math.Min(ax, ox); bx = Math.Max(bx, ox); ay = Math.Min(ay, oy); by = Math.Max(by, oy); ae = Math.Min(ae, oe); }
+        Eq("puppet " + pw, (pw == "nod" ? ay < -.4f && by > .5f && bx - ax < .1f : pw == "shake" ? ax < -.4f && bx > .5f && by - ay < .1f : ae < .05f && bx - ax < .1f) + "", "True");
+      }
     }
     { // 테두리와 배경이 같은 색이면 경계가 안 보여요
       Func<string,string,float,float,string> smF = (bg,bd,wid,scl) => { var sf = KeyBaker.Bake(new FaceStyle { Background = new Paint { Solid = Css.ParseOr(bg, RGBA.White) }, Border = new Paint { Solid = Css.ParseOr(bd, RGBA.White) }, BorderWidth = wid, Radius = 10, ImageBrightness = 1 }, 60, 60, scl, null); var sg = KeyBaker.Bake(new FaceStyle { Background = new Paint { Solid = Css.ParseOr(bg, RGBA.White) }, Radius = 10, ImageBrightness = 1 }, 60, 60, scl, null); float mx = 0; for (int j = 0; j < sf.Canvas.Px.Length; j++) mx = Math.Max(mx, Math.Abs(sf.Canvas.Px[j] - sg.Canvas.Px[j])); return (mx < 0.002f) + ""; };

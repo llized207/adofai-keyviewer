@@ -126,13 +126,21 @@ namespace DMNoteKeyViewer
             }
         }
 
+        /// <summary>지금 보이는 버츄얼 모두에게 시켜요 (blink, nod, shake). 하나도 없으면 false.</summary>
+        public static bool Do(string what)
+        {
+            bool any = false; float now = Time.unscaledTime;
+            foreach (var v in live.Values) if (v.P != null && v.Built && now - v.LastUse < 0.5f) { v.P.Do(what); any = true; }
+            return any;
+        }
+
         static Vector2 lastMouse; static float mouseAt = -100;
 
         static void Animate(Live v, float dt)
         {
             var r = v.Ref; var inp = new Puppet.Input { Face = r.Face };
             FaceNet.Face f;
-            if (FaceCam.Now(out f)) { inp.Track = true; inp.Yaw = f.Yaw; inp.Pitch = f.Pitch; inp.Roll = f.Roll; inp.Eye = f.Eye; inp.Mouth = f.Mouth; }
+            if (FaceCam.Now(out f)) { inp.Track = true; inp.Yaw = f.Yaw; inp.Pitch = f.Pitch; inp.Roll = f.Roll; inp.Eye = f.Eye; inp.Mouth = f.Mouth; inp.Happy = f.Happy; }
             if (r.Follow)
             {
                 var m = (Vector2)Input.mousePosition; float now = Time.unscaledTime;
@@ -258,25 +266,17 @@ namespace DMNoteKeyViewer
             public FaceNet.Face Raw; public int Serial;
         }
 
-        static Worker w; static bool grabbing; static float next, seenAt = -100, lastNew = -100; static int serial, streak;
-        static FaceNet.Face raw, zero; static bool haveZero, haveRaw;
+        static Worker w; static bool grabbing; static float next, seenAt = -100, lastNew = -100; static int serial;
+        static readonly FaceNet.Tracker track = new FaceNet.Tracker();
         static Color32[] slow;
 
         static string Dev { get { return Main.Settings.PuppetCamDev ?? ""; } }
 
         /// <summary>지금 얼굴 (정면 기준). 1.5초 넘게 안 보이면 false.</summary>
-        public static bool Now(out FaceNet.Face f)
-        {
-            f = haveZero ? FaceNet.Relative(raw, zero) : default(FaceNet.Face);
-            return haveZero && Time.unscaledTime - seenAt < 1.5f;
-        }
+        public static bool Now(out FaceNet.Face f) { f = track.Now; return track.Ready && Time.unscaledTime - seenAt < 1.5f; }
 
-        /// <summary>지금 얼굴을 정면으로. 얼굴이 안 보이면 false.</summary>
-        public static bool Center()
-        {
-            if (!haveRaw || Time.unscaledTime - seenAt > 1.5f) return false;
-            zero = raw; return haveZero = true;
-        }
+        /// <summary>정면을 다시 맞춰요 (이제부터 잠깐 동안의 얼굴이 정면). 꺼져 있으면 false.</summary>
+        public static bool Center() { if (w == null || w.Err != null) return false; track.Restart(); return true; }
 
         /// <summary>설정 창에 보여줄 상태.</summary>
         public static string Status()
@@ -286,7 +286,7 @@ namespace DMNoteKeyViewer
             if (w != null && w.Err != null) return w.Err;
             if (CamManager.DeviceNames().Length == 0) return "연결된 캠이 없어요";
             if (lastNew < 0) return "웹캠 켜는 중…";
-            return Time.unscaledTime - seenAt < 1.5f ? "얼굴 찾음" : "얼굴이 안 보여요";
+            return Time.unscaledTime - seenAt >= 1.5f ? "얼굴이 안 보여요" : track.Ready ? "얼굴 찾음" : "정면 맞추는 중…";
         }
 
         public static void Tick(bool any, bool seen)
@@ -294,7 +294,7 @@ namespace DMNoteKeyViewer
             if (!any || !Main.Settings.PuppetCam || !Plat.CameraOk) { if (w != null) Close(); return; }
             if (w == null)
             {
-                w = new Worker(); haveZero = haveRaw = false; streak = 0; serial = 0; seenAt = lastNew = -100; grabbing = false;
+                w = new Worker(); track.Restart(); serial = 0; seenAt = lastNew = -100; grabbing = false;
                 var me = w; string file = Path.Combine(Main.Mod.Path, "facenet.bin");
                 new Thread(() => Work(me, file)) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "KeyViewer face" }.Start();
             }
@@ -302,7 +302,7 @@ namespace DMNoteKeyViewer
             if (serial != w.Serial && !w.Busy)
             {
                 serial = w.Serial; lastNew = now;
-                if (w.Seen) { raw = w.Raw; haveRaw = true; seenAt = now; if (!haveZero && ++streak >= 5) { zero = raw; haveZero = true; } } else streak = 0;
+                if (w.Seen) { track.Add(w.Raw); seenAt = now; }
             }
             var tex = CamManager.TrackCam(Dev); // 켜 두기
             if (tex == null || !seen || w.Err != null || w.Busy || grabbing || now < next) return;
@@ -364,7 +364,7 @@ namespace DMNoteKeyViewer
         public static void Close()
         {
             if (w != null) { w.Stop = true; w.Go.Set(); w = null; }
-            haveZero = haveRaw = false; grabbing = false; seenAt = lastNew = -100;
+            track.Restart(); grabbing = false; seenAt = lastNew = -100;
             CamManager.ReleaseTrackCam();
         }
     }

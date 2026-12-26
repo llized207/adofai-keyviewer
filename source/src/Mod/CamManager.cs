@@ -220,6 +220,8 @@ namespace DMNoteKeyViewer
             try { PuppetManager.Tick(); } catch (Exception e) { PupFail(e); }
         }
 
+        public static void PuppetDo(string what) { if (pupUsed) PuppetManager.Do(what); }
+
         public static void KeepPuppets(IList<CamRef> refs)
         {
             if (!pupUsed) return;

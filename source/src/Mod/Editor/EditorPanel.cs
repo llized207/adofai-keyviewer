@@ -1089,10 +1089,11 @@ namespace DMNoteKeyViewer
                         string cur = row.GetS();
                         for (int i = 0; i < row.Options.Count; i++)
                         {
-                            var sr = Ui.R(x + 10 + i * sw, y + 6, sw, 20);
-                            bool on = row.Options[i].Value == cur;
+                            bool press = cur == ""; // 고르는 게 아니라 누를 때마다 하는 버튼들
+                            var sr = press ? Ui.R(x + 12 + i * sw, y + 6, sw - 4, 20) : Ui.R(x + 10 + i * sw, y + 6, sw, 20);
+                            bool on = press || row.Options[i].Value == cur;
                             if (on) Ui.Box(sr, Ui.TabSel, 5, Ui.TabSelBorder, 1);
-                            Ui.Text(sr, Loc.F("{0} 상태", Loc.T(row.Options[i].Key)), 11.5f, on ? Ui.Value : Ui.Dim, TextAnchor.MiddleCenter, on);
+                            Ui.Text(sr, row.Label == "상태" ? Loc.F("{0} 상태", Loc.T(row.Options[i].Key)) : Loc.T(row.Options[i].Key), 11.5f, on ? Ui.Value : Ui.Dim, TextAnchor.MiddleCenter, on);
                             if (Ui.Click(sr)) row.SetS(row.Options[i].Value);
                         }
                         break;

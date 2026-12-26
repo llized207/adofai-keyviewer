@@ -966,7 +966,7 @@ Ctrl+클릭: 모서리 고르기	Ctrl+click: pick corners	Ctrl+点击：选择�
 웹캠을 껐어요	Webcam off	已关闭摄像头	カメラをオフにしました
 웹캠 켜는 중…	Turning the webcam on…	正在打开摄像头…	カメラを起動中…
 정면 맞추기	Set as front	设为正面	正面に合わせる
-지금 얼굴을 정면으로 맞췄어요	Your current pose is now the front	已将当前姿势设为正面	今の顔を正面に合わせました
+정면을 보고 편한 표정으로 잠깐 있어 주세요	Face forward with a relaxed expression for a moment	请正视前方，保持自然表情片刻	正面を向いて、自然な表情でしばらくお待ちください
 얼굴 찾음	Face found	已找到脸部	顔を検出しました
 얼굴이 안 보여요	Can't see a face	看不到脸部	顔が見えません
 얼굴 추적을 켜지 못했어요	Couldn't start face tracking	无法开启脸部跟踪	顔の追跡を開始できませんでした
@@ -979,3 +979,12 @@ Ctrl+클릭: 모서리 고르기	Ctrl+click: pick corners	Ctrl+点击：选择�
 연결된 마이크가 없어요	No microphone connected	没有连接麦克风	マイクが接続されていません
 맥에서는 마이크를 쓸 수 없어요	The microphone can't be used on Mac	在 Mac 上无法使用麦克风	Macではマイクを使えません
 꺼짐	Off	关闭	オフ
+정면 맞추는 중…	Setting the front…	正在校准正面…	正面を調整中…
+활짝	Big smile	大笑	満面の笑み
+시키기	Do	动作	動かす
+깜빡	Blink	眨眼	まばたき
+끄덕	Nod	点头	うなずく
+도리	Shake	摇头	首ふり
+버츄얼 눈 깜빡이기	Avatar: blink	虚拟形象：眨眼	アバター：まばたき
+버츄얼 끄덕끄덕	Avatar: nod	虚拟形象：点头	アバター：うなずく
+버츄얼 도리도리	Avatar: shake head	虚拟形象：摇头	アバター：首をふる

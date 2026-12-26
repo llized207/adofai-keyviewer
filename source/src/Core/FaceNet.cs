@@ -160,6 +160,7 @@ namespace DMNoteKeyViewer.Core
         public readonly float[] Points = new float[468 * 2];
         /// <summary>얼굴일 가능성 (0~1).</summary>
         public float Score;
+        float topZ, chinZ; // 이마·턱의 앞뒤 (그림 px)
         bool have; float cx, cy, size, rot; // 다음에 볼 네모 (가운데, 한 변, 기울기)
 
         public void Reset() { have = false; }
@@ -207,6 +208,7 @@ namespace DMNoteKeyViewer.Core
                 Points[i * 2] = x; Points[i * 2 + 1] = y;
                 if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
             }
+            topZ = l[10 * 3 + 2] * size / 192; chinZ = l[152 * 3 + 2] * size / 192;
             cx = (x0 + x1) / 2; cy = (y0 + y1) / 2; size = Math.Max(x1 - x0, y1 - y0) * 1.5f;
             rot = (float)Math.Atan2(Points[263 * 2 + 1] - Points[33 * 2 + 1], Points[263 * 2] - Points[33 * 2]);
             return size > 8;
@@ -236,30 +238,59 @@ namespace DMNoteKeyViewer.Core
         }
 
         // ── 얼굴 점 → 표정 숫자 ──
-        public struct Face { public float Yaw, Pitch, Roll, Eye, Mouth; }
+        public struct Face
+        {
+            public float Yaw, Pitch, Roll, Eye, Mouth;
+            public float Wide, Lift; // 입 너비, 입꼬리 올라간 정도
+            public float Smile; public bool Happy;
+        }
 
         float D(int a, int b) { float x = Points[a * 2] - Points[b * 2], y = Points[a * 2 + 1] - Points[b * 2 + 1]; return (float)Math.Sqrt(x * x + y * y); }
 
         /// <summary>지금 얼굴 점에서 잰 값 (보정 전).</summary>
         public Face Measure()
         {
-            var p = Points; float w = Math.Max(1, D(234, 454)), hgt = Math.Max(1, D(10, 152)), mx = (p[234 * 2] + p[454 * 2]) / 2, my = (p[33 * 2 + 1] + p[263 * 2 + 1]) / 2;
+            var p = Points; float w = Math.Max(1, D(234, 454)), hgt = Math.Max(1, D(10, 152)), mx = (p[234 * 2] + p[454 * 2]) / 2;
             return new Face
             {
-                Yaw = (p[2] - mx) / w, Pitch = (p[3] - my) / hgt, Roll = (float)Math.Atan2(p[263 * 2 + 1] - p[33 * 2 + 1], p[263 * 2] - p[33 * 2]),
+                Yaw = (p[2] - mx) / w, Roll = (float)Math.Atan2(p[263 * 2 + 1] - p[33 * 2 + 1], p[263 * 2] - p[33 * 2]),
+                Pitch = (float)Math.Atan2(chinZ - topZ, Math.Abs(p[152 * 2 + 1] - p[10 * 2 + 1])), // 이마보다 턱이 얼마나 뒤로 갔는지
                 Eye = (D(159, 145) / Math.Max(1, D(33, 133)) + D(386, 374) / Math.Max(1, D(263, 362))) / 2, Mouth = D(13, 14) / hgt,
+                Wide = D(61, 291) / w, Lift = ((p[13 * 2 + 1] + p[14 * 2 + 1]) / 2 - (p[61 * 2 + 1] + p[291 * 2 + 1]) / 2) / hgt,
             };
         }
 
-        /// <summary>정면일 때(zero)와 비교해 캐릭터가 쓸 값으로 바꿔요.</summary>
-        public static Face Relative(Face r, Face zero)
-        {
-            return new Face
-            {
-                Yaw = C(-(r.Yaw - zero.Yaw) * 4.5f, -1, 1), Pitch = C((r.Pitch - zero.Pitch) * 9, -1, 1), Roll = C(-(r.Roll - zero.Roll), -.35f, .35f),
-                Eye = C((r.Eye / Math.Max(.02f, zero.Eye) - .5f) / .32f, 0, 1), Mouth = C((r.Mouth - .015f) * 8, 0, 1),
-            };
-        }
         static float C(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
+
+        /// <summary>
+        /// 잰 값을 캐릭터가 쓸 값으로: 처음 12장의 가운데 값을 '정면, 무표정'으로 삼고 거기서 얼마나 달라졌는지 봐요.
+        /// </summary>
+        public sealed class Tracker
+        {
+            readonly List<Face> first = new List<Face>(); Face z; bool happy;
+            public bool Ready { get; private set; }
+            public Face Now;
+
+            public void Restart() { first.Clear(); Ready = false; happy = false; }
+
+            public void Add(Face r)
+            {
+                if (!Ready)
+                {
+                    first.Add(r); if (first.Count < 12) return;
+                    z = new Face { Yaw = Mid(f => f.Yaw), Pitch = Mid(f => f.Pitch), Roll = Mid(f => f.Roll), Eye = Math.Max(.02f, Mid(f => f.Eye)), Mouth = Mid(f => f.Mouth), Wide = Math.Max(.02f, Mid(f => f.Wide)), Lift = Mid(f => f.Lift) };
+                    first.Clear(); Ready = true;
+                }
+                if (r.Eye > z.Eye) z.Eye += (r.Eye - z.Eye) * .1f; // 처음에 눈을 덜 떴어도 차차 맞춰요
+                var n = new Face { Yaw = C(-(r.Yaw - z.Yaw) * 4.5f, -1, 1), Pitch = C((r.Pitch - z.Pitch) / .3f, -1, 1), Roll = C(-(r.Roll - z.Roll), -.35f, .35f) };
+                n.Eye = C((r.Eye / z.Eye + Math.Max(0, n.Pitch) * .15f - .6f) / .22f, 0, 1); // 고개를 숙이면 눈이 작게 보여서 봐줘요
+                n.Mouth = C((r.Mouth - z.Mouth - .012f) * 9, 0, 1);
+                n.Smile = C(((r.Wide / z.Wide - 1) * 6 + (r.Lift - z.Lift) * 18 - .35f) / .6f, 0, 1);
+                n.Happy = happy = happy ? n.Smile > .3f : n.Smile > .6f;
+                Now = n;
+            }
+
+            float Mid(Func<Face, float> of) { var a = new float[first.Count]; for (int i = 0; i < a.Length; i++) a[i] = of(first[i]); Array.Sort(a); return a[a.Length / 2]; }
+        }
     }
 }

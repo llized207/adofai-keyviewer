@@ -58,6 +58,7 @@ namespace DMNoteKeyViewer.Core
                 case "wow": return new Face { Open = 1, Lift = 1, Mouth = .55f, Ear = -.5f, Iris = .82f };
                 case "sleepy": return new Face { Open = .45f, Ear = .7f, Iris = 1 };
                 case "shy": return new Face { Open = .8f, Cat = 1, Blush = 1, Ear = .9f, Iris = 1 };
+                case "laugh": return new Face { Smile = 1, Cat = 1, Mouth = .9f, Blush = .7f, Ear = -.3f, Iris = 1 };
                 default: return new Face { Open = 1, Iris = 1 };
             }
         }
@@ -67,7 +68,7 @@ namespace DMNoteKeyViewer.Core
         {
             public string Face;
             public bool Follow; public float X, Y;                       // 마우스 (-1~1)
-            public bool Track; public float Yaw, Pitch, Roll, Eye, Mouth; // 웹캠 얼굴
+            public bool Track; public float Yaw, Pitch, Roll, Eye, Mouth; public bool Happy; // 웹캠 얼굴
             public float Voice;                                          // 0~1
         }
 
@@ -138,27 +139,35 @@ namespace DMNoteKeyViewer.Core
         // ── 움직임 (페이지의 step과 같은 식) ──
         float open = 1, lift, smile, cat, mouth, blush, earP, iris = 1, gx, gy, baseOpen = 1;
         float eyeT = 1, lx, ly, lz, hairX, hairV, hairY, skX, skV, px, ear0, ear1, breath, lean;
-        double blinkAt = 2, blinkT = -9; readonly double[] twitch = { 3, 5 }; double clock; bool started;
+        double blinkAt = 2, blinkT = -9, goBlink = -9, goNod = -9, goShake = -9; readonly double[] twitch = { 3, 5 }; double clock; bool started;
         readonly Random rnd = new Random();
 
         static float Ease(float a, float b, float r, float dt) { return a + (b - a) * (1 - (float)Math.Exp(-r * dt)); }
         static float Clamp(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 
+        /// <summary>시켜서 하는 움직임: blink 깜빡, nod 끄덕끄덕, shake 도리도리.</summary>
+        public void Do(string what) { if (what == "nod") goNod = clock; else if (what == "shake") goShake = clock; else goBlink = clock; }
+
         /// <summary>dt초만큼 움직여요.</summary>
         public void Step(float dt, Input n)
         {
             dt = Clamp(dt, .001f, .04f); clock += dt; double t = clock; float ft = (float)(t % 100000);
-            var f = FaceOf(n.Face); float tx, ty, tz;
+            var f = FaceOf(n.Track && n.Happy && (n.Face == null || n.Face == "basic") ? "smile" : n.Face); float tx, ty, tz;
             if (n.Track) { tx = n.Yaw; ty = n.Pitch; tz = n.Roll; }
             else if (n.Follow) { tx = Clamp(n.X, -1, 1); ty = Clamp(n.Y, -1, 1); tz = tx * .075f; }
-            else { tx = Sin(ft * .5f) * .4f + Sin(ft * .23f + 1) * .25f; ty = Sin(ft * .37f) * .25f; tz = Sin(ft * .42f) * .05f; }
-            lx = Ease(lx, tx, 7, dt); ly = Ease(ly, ty, 7, dt); lz = Ease(lz, tz, 7, dt);
+            else { tx = Sin(ft * .5f) * .4f + Sin(ft * .23f + 1) * .25f; ty = Sin(ft * .55f) * .45f; tz = Sin(ft * .42f) * .05f; }
+            double nq = (t - goNod) / 1.3, sq = (t - goShake) / 1.3; float r = 7;
+            if (nq < 1) { ty = Sin((float)nq * 12.56637f) * .95f + .1f; r = 18; }
+            if (sq < 1) { tx = Sin((float)sq * 12.56637f) * .9f; r = 18; }
+            lx = Ease(lx, tx, r, dt); ly = Ease(ly, ty, r, dt); lz = Ease(lz, tz, 7, dt);
             gx = Ease(gx, Clamp(tx * 1.15f, -1, 1), 14, dt); gy = Ease(gy, Clamp(ty * 1.1f, -1, 1), 14, dt);
-            // 깜빡임
-            if (t > blinkAt) { blinkT = t; blinkAt = t + (rnd.NextDouble() < .18 ? .32 : 2 + rnd.NextDouble() * 3.5); }
-            double b = (t - blinkT) / .2; float bl = b < 1 ? (float)Math.Sin(Math.PI * b) : 0;
+            // 깜빡임: 빠르게 감고, 잠깐 멈추고, 천천히 떠요. 웹캠이 진짜 깜빡임을 읽고 있으면 저절로 하는 건 미뤄요
+            if (n.Track && n.Eye < .35f) blinkAt = t + 5;
+            if (t > blinkAt) { blinkT = t; blinkAt = t + (rnd.NextDouble() < .18 ? .45 : 2 + rnd.NextDouble() * 2.5); }
+            if (goBlink > blinkT) blinkT = goBlink;
+            double b = (t - blinkT) / .3; float bl = b < 0 || b > 1 ? 0 : b < .3 ? (float)(b / .3) : b < .5 ? 1 : (float)((1 - b) / .5);
             lift = Ease(lift, f.Lift, 12, dt); smile = Ease(smile, f.Smile, 12, dt); cat = Ease(cat, f.Cat, 12, dt); blush = Ease(blush, f.Blush, 12, dt); earP = Ease(earP, f.Ear, 12, dt); iris = Ease(iris, f.Iris, 12, dt);
-            baseOpen = Ease(baseOpen, f.Open, 16, dt); eyeT = Ease(eyeT, n.Track ? n.Eye : 1, 30, dt); open = baseOpen * (n.Track ? eyeT : 1 - bl);
+            baseOpen = Ease(baseOpen, f.Open, 16, dt); eyeT = Ease(eyeT, n.Track ? n.Eye : 1, 35, dt); open = baseOpen * Math.Min(eyeT, 1 - bl);
             mouth = Ease(mouth, Math.Max(f.Mouth, Math.Max(n.Track ? n.Mouth : 0, n.Voice)), 24, dt);
             // 머리카락·치마: 스프링
             float now = lx * 30 + lz * 420; if (!started) { started = true; px = now; }
@@ -176,6 +185,9 @@ namespace DMNoteKeyViewer.Core
         }
 
         static float Sin(float v) { return (float)Math.Sin(v); }
+
+        /// <summary>시험용: 지금 고개와 눈 뜬 정도.</summary>
+        public void Peek(out float x, out float y, out float eyes) { x = lx; y = ly; eyes = open; }
 
         /// <summary>시험용: 자세를 그대로 정해요.</summary>
         public void Pose(float x, float y, float z, float hair, float skirt, float e0, float e1, float br, float op, float li, float sm, float ca, float mo, float bl, float ir, float gX, float gY)
@@ -220,7 +232,7 @@ namespace DMNoteKeyViewer.Core
             r[o] = x; r[o + 1] = y;
             r[o + 2] = 24 * d - 6 - 8 * back;                                  // 고개 좌우
             r[o + 3] = c * c * .00004f * Math.Sign(c);                         // 고개 좌우 (바깥쪽이 눌리게)
-            r[o + 4] = 17 * d - 3 + 7 * back;                                  // 고개 위아래
+            r[o + 4] = 36 * d - 7 + 13 * back;                                  // 고개 위아래
             float side = Step(120, 215, Math.Abs(c)), low = Step(430, 690, y);
             r[o + 5] = side * low * low + .8f * Step(255, 180, x) * Step(330, 480, y) * Step(560, 490, y); // 머리카락 옆으로
             r[o + 6] = side * low * Math.Sign(c);                              // 머리카락 위아래

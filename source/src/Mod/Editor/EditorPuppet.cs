@@ -89,7 +89,8 @@ namespace DMNoteKeyViewer
                     });
                 },
             });
-            a.Rows.Add(Drop("표정", "puppetFace", "basic", el, Opts("기본", "basic", "웃음", "smile", "놀람", "wow", "졸림", "sleepy", "부끄", "shy")));
+            a.Rows.Add(Drop("표정", "puppetFace", "basic", el, Opts("기본", "basic", "웃음", "smile", "놀람", "wow", "졸림", "sleepy", "부끄", "shy", "활짝", "laugh")));
+            a.Rows.Add(new Row { Kind = RK.Segment, Label = "시키기", Options = Opts("깜빡", "blink", "끄덕", "nod", "도리", "shake"), GetS = () => "", SetS = v => PuppetManager.Do(v) });
             var view = Drop("보이는 곳", "puppetView", "full", el, Opts("전신", "full", "상반신", "bust", "얼굴", "head"));
             view.SetS = v => { el["puppetView"] = v; FitToPuppet(el); Changed(); };
             a.Rows.Add(view);
@@ -118,7 +119,7 @@ namespace DMNoteKeyViewer
                     Kind = RK.Dropdown, Label = "캠", Options = DeviceOpts("기본 캠", CamManager.DeviceNames(), settings.PuppetCamDev),
                     GetS = () => settings.PuppetCamDev ?? "", SetS = v => { settings.PuppetCamDev = v; Main.SaveSettings(); cardsStale = true; },
                 });
-                c.Rows.Add(new Row { Kind = RK.Button, Label = FaceCam.Status(), Suffix = "정면 맞추기", Click = () => Toast(FaceCam.Center() ? "지금 얼굴을 정면으로 맞췄어요" : FaceCam.Status()) });
+                c.Rows.Add(new Row { Kind = RK.Button, Label = FaceCam.Status(), Suffix = "정면 맞추기", Click = () => Toast(FaceCam.Center() ? "정면을 보고 편한 표정으로 잠깐 있어 주세요" : FaceCam.Status()) });
             }
             c.Rows.Add(new Row
             {

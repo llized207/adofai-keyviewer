@@ -16,6 +16,7 @@ namespace DMNoteKeyViewer
         Copy, Paste, Group, Ungroup, Lock, Find, View3D,
         SmallBrush, BigBrush, SelectAll, SelectNone,
         Pen, Eraser, Scratch, Fill, Pixel, Pick, Shape, Text, Back, Blur, Mosaic, Select, Move, Cut, Nukki, Restore,
+        PupBlink, PupNod, PupShake,
         Count
     }
 
@@ -41,6 +42,7 @@ namespace DMNoteKeyViewer
             g = "어디서나"; w = InGame | InEditor | InPaint;
             add(Act.Editor, "편집 창 열기·닫기", "F9");
             w = InGame; add(Act.Hide, "키뷰어 숨기기·보이기", "");
+            add(Act.PupBlink, "버츄얼 눈 깜빡이기", ""); add(Act.PupNod, "버츄얼 끄덕끄덕", ""); add(Act.PupShake, "버츄얼 도리도리", "");
             g = "편집 창과 그림판"; w = InEditor | InPaint;
             add(Act.Save, "저장", "Ctrl+S");
             add(Act.Undo, "되돌리기", "Ctrl+Z");
