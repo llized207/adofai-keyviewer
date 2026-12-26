@@ -163,7 +163,7 @@ namespace DMNoteKeyViewer
         {
             if (r != null && r.Screen) return MonitorManager.Status(r);
             if (r != null && r.Video) return VideoManager.Status(r);
-            if (r != null && r.Puppet) return PuppetManager.Status(r);
+            if (r != null && r.Puppet) return Main.Settings.Experimental ? PuppetManager.Status(r) : "실험적 기능이 꺼져 있어요\nCtrl+F10 → [표시]에서 켜 주세요";
             if (!Plat.CameraOk) return "맥에서는 얼불춤이 캠을 쓸 수 없어요";
             if (DeviceNames().Length == 0) return "연결된 캠이 없어요";
             string dev = Resolve(r != null ? r.Device : null);
@@ -207,6 +207,7 @@ namespace DMNoteKeyViewer
 
         static Texture Puppet(CamRef r, float zoom)
         {
+            if (!Main.Settings.Experimental) return null; // 실험적 기능을 꺼 두면 안 불러와요
             pupUsed = true;
             try { return PuppetManager.Get(r, zoom); }
             catch (Exception e) { PupFail(e); return null; }
@@ -217,6 +218,7 @@ namespace DMNoteKeyViewer
         public static void TickPuppets()
         {
             if (!pupUsed) return;
+            if (!Main.Settings.Experimental) { StopPuppets(); pupUsed = false; return; } // 웹캠·마이크도 같이 꺼요
             try { PuppetManager.Tick(); } catch (Exception e) { PupFail(e); }
         }
 

@@ -717,6 +717,7 @@ namespace DMNoteKeyViewer
         void BuildCamCards(List<CardDef> cards, Dictionary<string, object> el)
         {
             BuildTransformCard(cards, el);
+            if (CamRef.IsPuppet(el) && !settings.Experimental) return; // 실험적 기능을 켜야 나머지 설정이 나와요
             if (CamRef.IsPuppet(el)) { BuildPuppetCards(cards, el); BuildCamCrop(cards, el); return; } // 네모 외곽선·그림자는 캐릭터에 안 어울려서 뺐어요
             var a = new CardDef();
             bool video = CamRef.IsVideo(el), screen = CamRef.IsScreen(el);

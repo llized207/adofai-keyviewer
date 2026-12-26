@@ -35,7 +35,7 @@ namespace DMNoteKeyViewer
                 opts.Add(new KeyValuePair<string, string>("캠 추가", "addcam"));
                 opts.Add(new KeyValuePair<string, string>("영상 추가 (파일 고르기)", "addvideo"));
                 opts.Add(new KeyValuePair<string, string>("모니터 화면 추가", "addmonitor"));
-                opts.Add(new KeyValuePair<string, string>("버츄얼 추가 (파일 고르기)", "addpuppet"));
+                if (settings.Experimental) opts.Add(new KeyValuePair<string, string>("버츄얼 추가 (파일 고르기)", "addpuppet"));
                 opts.Add(new KeyValuePair<string, string>("그림 그리기", "adddraw"));
             }
             bool adding = hit < 0;

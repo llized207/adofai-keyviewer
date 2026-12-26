@@ -867,7 +867,7 @@ namespace DMNoteKeyViewer
             // 숨기기 단축키
             if (!EditorWindow.IsOpen && !SettingsUI.CapturingKey && Application.isFocused && Shortcuts.Down(Act.Hide))
                 HiddenByKey = !HiddenByKey;
-            if (scene != null && !EditorWindow.IsOpen && !SettingsUI.CapturingKey && Application.isFocused)
+            if (settings.Experimental && scene != null && !EditorWindow.IsOpen && !SettingsUI.CapturingKey && Application.isFocused)
             {
                 if (Shortcuts.Down(Act.PupBlink)) CamManager.PuppetDo("blink");
                 if (Shortcuts.Down(Act.PupNod)) CamManager.PuppetDo("nod");

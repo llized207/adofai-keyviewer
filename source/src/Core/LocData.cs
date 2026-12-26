@@ -997,6 +997,10 @@ namespace DMNoteKeyViewer.Core
             new[] { "버츄얼 눈 깜빡이기", "Avatar: blink", "虚拟形象：眨眼", "アバター：まばたき" },
             new[] { "버츄얼 끄덕끄덕", "Avatar: nod", "虚拟形象：点头", "アバター：うなずく" },
             new[] { "버츄얼 도리도리", "Avatar: shake head", "虚拟形象：摇头", "アバター：首をふる" },
+            new[] { "실험적 기능", "Experimental features", "实验性功能", "実験的機能" },
+            new[] { "켜져 있어요. 편집 창의 추가 메뉴에 버츄얼이 나와요. 아직 다듬는 중이라 이상할 수 있어요.", "On. Avatars appear in the editor's add menu. Still being polished, so expect rough edges.", "已开启。编辑窗口的添加菜单中会出现虚拟形象。仍在完善中，可能会有问题。", "オンです。編集ウィンドウの追加メニューにアバターが出ます。まだ調整中なので、おかしな所があるかもしれません。" },
+            new[] { "켜면 버츄얼(움직이는 2D 캐릭터, 웹캠·마이크)을 쓸 수 있어요. 아직 다듬는 중인 기능이에요.", "Turn on to use avatars (a moving 2D character, webcam and mic). Still being polished.", "开启后可使用虚拟形象（会动的 2D 角色、摄像头、麦克风）。该功能仍在完善中。", "オンにするとアバター（動く2Dキャラクター、カメラ・マイク）が使えます。まだ調整中の機能です。" },
+            new[] { "실험적 기능이 꺼져 있어요\nCtrl+F10 → [표시]에서 켜 주세요", "Experimental features are off\nTurn them on in Ctrl+F10 → [Display]", "实验性功能已关闭\n请在 Ctrl+F10 → [显示] 中开启", "実験的機能がオフです\nCtrl+F10 → [表示]でオンにしてください" },
         };
     }
 }

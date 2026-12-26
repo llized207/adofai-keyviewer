@@ -191,6 +191,7 @@ namespace DMNoteKeyViewer
             string group = null;
             foreach (var i in Shortcuts.All)
             {
+                if (!Main.Settings.Experimental && (i.Id == Act.PupBlink || i.Id == Act.PupNod || i.Id == Act.PupShake)) continue;
                 if (i.Group != group)
                 {
                     if (group != null) GUILayout.EndVertical();
@@ -476,6 +477,10 @@ namespace DMNoteKeyViewer
                 EndRow();
                 GUILayout.EndVertical();
             }
+
+            GUILayout.BeginVertical(section);
+            if (ToggleRow("실험적 기능", s.Experimental ? "켜져 있어요. 편집 창의 추가 메뉴에 버츄얼이 나와요. 아직 다듬는 중이라 이상할 수 있어요." : "켜면 버츄얼(움직이는 2D 캐릭터, 웹캠·마이크)을 쓸 수 있어요. 아직 다듬는 중인 기능이에요.", ref s.Experimental)) Main.SaveSettings();
+            GUILayout.EndVertical();
 
             GUILayout.BeginVertical(section);
             BeginRow("강조 색", "설정 화면의 버튼 색이에요. #RRGGBB 형식.");
