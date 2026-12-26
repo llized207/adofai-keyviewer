@@ -17,7 +17,7 @@ namespace DMNoteKeyViewer
         {
             public string Path; public CamRef Ref;
             public volatile Puppet P; public volatile string Err; public volatile bool Ready; public bool Built;
-            public Texture2D[] Tex; public byte[][][] Small; public Mesh[] Mesh; public Vector3[][] Pos; public Color32[][] Col; public Vector2[][] Uv;
+            public Texture2D[] Tex; public byte[][][] Small;
             public RenderTexture Rt; public float NeedW, NeedH, LastUse, LastDraw = -1;
         }
 
@@ -90,9 +90,6 @@ namespace DMNoteKeyViewer
                 t.Apply(false, true);
                 v.Tex[i] = t; p.Tex[i] = null; v.Small[i] = null; // 픽셀은 그래픽 카드에 있으니 메모리는 비워요
             }
-            int n = p.Draw.Count;
-            v.Mesh = new Mesh[n]; v.Pos = new Vector3[n][]; v.Col = new Color32[n][]; v.Uv = new Vector2[n][];
-            for (int i = 0; i < n; i++) { v.Mesh[i] = new Mesh { hideFlags = Hide }; v.Mesh[i].MarkDynamic(); }
         }
 
         static Material Mat()
@@ -175,7 +172,6 @@ namespace DMNoteKeyViewer
             }
             if (v.Rt == null) return;
             var draw = v.P.Draw;
-            for (int i = 0; i < draw.Count; i++) Upload(v, i, draw[i]);
             var prev = RenderTexture.active;
             try
             {
@@ -191,7 +187,7 @@ namespace DMNoteKeyViewer
                     {
                         if (draw[i].NT == 0) continue;
                         m.mainTexture = v.Tex[draw[i].Tex];
-                        if (m.SetPass(0)) Graphics.DrawMeshNow(v.Mesh[i], Matrix4x4.identity);
+                        if (m.SetPass(0)) Emit(draw[i]);
                     }
                 }
                 finally { GL.PopMatrix(); }
@@ -199,26 +195,29 @@ namespace DMNoteKeyViewer
             finally { RenderTexture.active = prev; }
         }
 
-        static void Upload(Live v, int i, Puppet.Mesh s)
+        /// <summary>
+        /// 삼각형을 바로 그려요. Graphics.DrawMeshNow는 게임 카메라의 위치가 섞여 들어가서,
+        /// 게임 화면(카메라)이 움직이면 버츄얼도 같이 밀렸어요 (유니티 UUM-87456). GL로 그리면 위에서 정한 좌표만 써요.
+        /// </summary>
+        static void Emit(Puppet.Mesh s)
         {
-            var mesh = v.Mesh[i]; bool first = v.Pos[i] == null;
-            if (first || v.Pos[i].Length < s.NV)
+            var t = s.T; uint last = 0; bool has = false;
+            GL.Begin(GL.QUADS);
+            for (int k = 0; k < s.NT; k += 3)
             {
-                int n = s.Grid ? s.NV : Mathf.Max(64, s.NV * 2);
-                v.Pos[i] = new Vector3[n]; v.Uv[i] = new Vector2[n]; v.Col[i] = new Color32[n];
+                // 붙은 두 삼각형(a b c, a c d)은 네모 하나로
+                bool quad = k + 5 < s.NT && t[k] == t[k + 3] && t[k + 2] == t[k + 4];
+                Vert(s, t[k], ref last, ref has); Vert(s, t[k + 1], ref last, ref has); Vert(s, t[k + 2], ref last, ref has); Vert(s, quad ? t[k + 5] : t[k + 2], ref last, ref has);
+                if (quad) k += 3;
             }
-            var p = v.Pos[i];
-            for (int k = 0; k < s.NV; k++) { p[k].x = s.P[k * 2]; p[k].y = s.P[k * 2 + 1]; }
-            if (s.Grid && !first) { mesh.SetVertices(p, 0, s.NV); return; } // 칸은 그대로고 자리만 바뀌어요
-            var uv = v.Uv[i]; var c = v.Col[i];
-            for (int k = 0; k < s.NV; k++)
-            {
-                uv[k].x = s.Uv[k * 2]; uv[k].y = 1 - s.Uv[k * 2 + 1];
-                uint q = s.C[k]; c[k] = new Color32((byte)q, (byte)(q >> 8), (byte)(q >> 16), (byte)(q >> 24));
-            }
-            mesh.Clear();
-            if (s.NT == 0) return;
-            mesh.SetVertices(p, 0, s.NV); mesh.SetUVs(0, uv, 0, s.NV); mesh.SetColors(c, 0, s.NV); mesh.SetTriangles(s.T, 0, s.NT, 0, false);
+            GL.End();
+        }
+
+        static void Vert(Puppet.Mesh s, int i, ref uint last, ref bool has)
+        {
+            uint q = s.C[i];
+            if (!has || q != last) { has = true; last = q; GL.Color(new Color32((byte)q, (byte)(q >> 8), (byte)(q >> 16), (byte)(q >> 24))); }
+            GL.TexCoord2(s.Uv[i * 2], 1 - s.Uv[i * 2 + 1]); GL.Vertex3(s.P[i * 2], s.P[i * 2 + 1], 0);
         }
 
         static void Free(RenderTexture rt) { if (rt == null) return; rt.Release(); UnityEngine.Object.Destroy(rt); }
@@ -227,8 +226,7 @@ namespace DMNoteKeyViewer
         {
             Free(v.Rt); v.Rt = null;
             if (v.Tex != null) foreach (var t in v.Tex) if (t != null) UnityEngine.Object.Destroy(t);
-            if (v.Mesh != null) foreach (var m in v.Mesh) if (m != null) UnityEngine.Object.Destroy(m);
-            v.Tex = null; v.Mesh = null; v.P = null;
+            v.Tex = null; v.P = null;
         }
 
         /// <summary>장면이 바뀌면: 안 쓰게 된 건 조금 뒤에 지워요.</summary>
