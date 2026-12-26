@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>버츄얼 파일 만들기 · Avatar maker (ADOFAI KeyViewer)</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0 auto;max-width:980px;padding:28px 20px 60px;background:#17181d;color:#ececf2;font:16px/1.6 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+h1{font-size:24px;margin:0 0 4px}p{margin:0 0 16px;color:#b4b6c6}
+main{display:grid;grid-template-columns:1fr 300px;gap:28px;align-items:start}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+label{display:block;padding:12px 0;border-top:1px solid #2e303a}
+label b{display:block}label small{color:#9a9cad;display:block;margin-bottom:6px}
+.bad{color:#ff9a9a}.ok{color:#8fe0b0}
+canvas{width:100%;background:#3b4152;border-radius:10px}
+button{font:600 16px inherit;font-family:inherit;margin-top:16px;padding:12px 20px;border:0;border-radius:10px;background:#7c8cff;color:#10122a;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+input[type=file]{color:inherit;max-width:100%}
+</style></head><body>
+<h1>버츄얼 파일 만들기 <span lang="en">· Avatar maker</span></h1>
+<p>그림을 고르고 [만들기]를 누르면 키뷰어 모드에 넣을 .html 파일이 저장돼요. 그림은 이 컴퓨터 밖으로 나가지 않아요.<br>
+<span lang="en">Pick your images and press the button to save an .html file for the KeyViewer mod. Nothing leaves your computer.</span></p>
+<main><div id="list"></div><div><canvas id="c" width="1024" height="1536" aria-label="미리보기 Preview"></canvas>
+<button id="go" disabled>만들기 · Make file</button><p id="msg" role="status"></p></div></main>
+<script>
+const PARTS=[
+ ['head',1024,704,1,'머리 (눈·입 없이)','Head, without eyes or mouth'],
+ ['body',1024,1536,1,'몸 (목부터 발까지)','Body, from neck to feet'],
+ ['il',92,116,1,'왼쪽 눈동자','Left iris (on the left of the picture)'],
+ ['ir',92,116,0,'오른쪽 눈동자 (없으면 왼쪽 것을 써요)','Right iris (optional: reuses the left one)'],
+ ['fill',1024,704,0,'목 뒤 머리카락 (없어도 돼요)','Hair behind the neck (optional)'],
+ ['mask',1024,704,0,'턱 가리개 (없으면 기본 모양)','Chin mask (optional: default shape)']];
+const img={},$=i=>document.getElementById(i),x=$('c').getContext('2d');
+$('list').innerHTML=PARTS.map(([k,w,h,need,ko,en])=>`<label><b>${ko}</b><small>${en} — ${k}, ${w}×${h}</small><input type="file" accept="image/png,image/webp" data-k="${k}"><span id="s_${k}"></span></label>`).join('');
+const blank=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+function defMask(){const c=blank(1024,704),g=c.getContext('2d');g.fillStyle='#fff';g.beginPath();g.moveTo(335,539);g.lineTo(627,539);g.lineTo(624,606);g.quadraticCurveTo(560,628,488,629);g.quadraticCurveTo(400,626,345,592);g.quadraticCurveTo(335,580,335,560);g.closePath();g.fill();return c}
+const part=k=>img[k]||(k==='ir'?img.il:k==='fill'?blank(1024,704):k==='mask'?defMask():null);
+function draw(){
+ x.clearRect(0,0,1024,1536);
+ for(const k of['head','fill','body'])if(part(k))x.drawImage(part(k),0,0);
+ if(img.head){const c=blank(1024,704),g=c.getContext('2d');g.drawImage(img.head,0,0);g.globalCompositeOperation='destination-in';g.drawImage(part('mask'),0,0);x.drawImage(c,0,0)}
+ for(const[k,cx,a,b]of[['il',404,332,470],['ir',591,530,629]]){x.save();x.beginPath();x.rect(a,494,b-a,96);x.clip();x.fillStyle='#fffdff';x.beginPath();x.ellipse(cx,518,44,57,0,0,7);x.fill();if(part(k))x.drawImage(part(k),cx-46,462,92,116);x.restore()}
+ x.strokeStyle='#12060e';x.lineWidth=14;x.lineCap='round';x.beginPath();x.moveTo(325,494);x.lineTo(450,494);x.moveTo(545,494);x.lineTo(658,494);x.stroke();
+ x.fillStyle='#febcbc';x.beginPath();x.ellipse(495,576,4.6,3,0,0,7);x.fill();
+ $('go').disabled=!PARTS.every(p=>!p[3]||img[p[0]])}
+$('list').onchange=async e=>{
+ const k=e.target.dataset.k,[,w,h]=PARTS.find(p=>p[0]===k),f=e.target.files[0],s=$('s_'+k);delete img[k];s.textContent='';
+ if(f)try{const b=await createImageBitmap(f);
+  if(b.width!==w||b.height!==h){s.className='bad';s.textContent=` ${b.width}×${b.height} → ${w}×${h} 이어야 해요 / must be ${w}×${h}`}
+  else{img[k]=b;s.className='ok';s.textContent=' ✓'}}catch(_){s.className='bad';s.textContent=' 읽을 수 없는 그림이에요 / Cannot read this image'}
+ draw()};
+const url=k=>{const p=part(k),c=blank(p.width,p.height);c.getContext('2d').drawImage(p,0,0);return c.toDataURL('image/png')};
+$('go').onclick=()=>{
+ const t={};for(const[k]of PARTS)t[k]=url(k);
+ const html='<!DOCTYPE html>\n<meta charset="utf-8">\n<title>ADOFAI KeyViewer 버츄얼</title>\n<p>ADOFAI KeyViewer 모드의 편집 창에서 [버츄얼 추가]로 넣는 파일이에요. / Add this file in the ADOFAI KeyViewer editor.</p>\n<script>\nconst TEX='+JSON.stringify(t)+';\n<\/script>\n';
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='avatar.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);
+ $('msg').textContent='저장했어요: avatar.html / Saved'};
+draw();
+</script></body></html>
