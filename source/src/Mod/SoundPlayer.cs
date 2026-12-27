@@ -157,6 +157,23 @@ namespace DMNoteKeyViewer
         }
 
         AudioSource shown; string shownRef; float shownFrom;
+        AudioClip tryClip; // 영상에서 꺼낸 소리를 넣기 전에 들어 보는 부분
+
+        /// <summary>아직 프리셋에 안 넣은 소리의 한 부분 들어 보기.</summary>
+        public void PlayPart(short[] data, int channels, int rate, int at, int count, float fromMs, string tag)
+        {
+            StopShown();
+            if (tryClip != null) Destroy(tryClip);
+            var f = new float[count * channels];
+            for (int i = 0, s = at * channels; i < f.Length; i++, s++) f[i] = data[s] / 32768f;
+            tryClip = AudioClip.Create("part", count, channels, rate, false);
+            tryClip.SetData(f, 0);
+            var v = voices[nextVoice]; nextVoice = (nextVoice + 1) % voices.Length;
+            v.Stop(); v.clip = tryClip; v.volume = 1; v.Play();
+            shown = v; shownRef = tag; shownFrom = fromMs;
+        }
+
+        public void StopShown() { if (shown != null && shown.isPlaying) shown.Stop(); }
 
         /// <summary>마지막으로 튼 소리가 이것이면 지금 원본의 몇 ms를 지나는지, 아니면 -1.</summary>
         public float PlayingAt(string reference) { return shown != null && shownRef == reference && shown.isPlaying ? shownFrom + shown.time * 1000 : -1; }
@@ -233,46 +250,15 @@ namespace DMNoteKeyViewer
         /// <summary>WAV (PCM 8/16/24/32, float 32) → AudioClip.</summary>
         static AudioClip Wav(byte[] d, string name)
         {
+            int ch, rate; var data = WavFile.Read(d, out ch, out rate);
+            if (data == null) return null;
             try
             {
-                int pos = 12, channels = 0, rate = 0, bits = 0, fmt = 0;
-                while (pos + 8 <= d.Length)
-                {
-                    string id = System.Text.Encoding.ASCII.GetString(d, pos, 4);
-                    int size = BitConverter.ToInt32(d, pos + 4);
-                    int body = pos + 8;
-                    if (id == "fmt ")
-                    {
-                        fmt = BitConverter.ToUInt16(d, body);
-                        channels = BitConverter.ToUInt16(d, body + 2);
-                        rate = BitConverter.ToInt32(d, body + 4);
-                        bits = BitConverter.ToUInt16(d, body + 14);
-                        if (fmt == 0xFFFE && size >= 26) fmt = BitConverter.ToUInt16(d, body + 24);
-                    }
-                    else if (id == "data" && channels > 0)
-                    {
-                        size = Math.Min(size, d.Length - body);
-                        int bps = bits / 8;
-                        int n = size / bps;
-                        var data = new float[n];
-                        for (int i = 0; i < n; i++)
-                        {
-                            int o = body + i * bps;
-                            if (fmt == 3 && bits == 32) data[i] = BitConverter.ToSingle(d, o);
-                            else if (bits == 8) data[i] = (d[o] - 128) / 128f;
-                            else if (bits == 16) data[i] = BitConverter.ToInt16(d, o) / 32768f;
-                            else if (bits == 24) data[i] = ((d[o] << 8 | d[o + 1] << 16 | d[o + 2] << 24) >> 8) / 8388608f;
-                            else if (bits == 32) data[i] = BitConverter.ToInt32(d, o) / 2147483648f;
-                        }
-                        var clip = AudioClip.Create(name, n / channels, channels, rate, false);
-                        clip.SetData(data, 0);
-                        return clip;
-                    }
-                    pos = body + size + (size & 1);
-                }
+                var clip = AudioClip.Create(name, data.Length / ch, ch, rate, false);
+                clip.SetData(data, 0);
+                return clip;
             }
-            catch (Exception) { }
-            return null;
+            catch (Exception) { return null; }
         }
 
         static string Safe(string s)

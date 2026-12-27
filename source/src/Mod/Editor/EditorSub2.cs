@@ -111,7 +111,7 @@ namespace DMNoteKeyViewer
         {
             int n = Mathf.Min(6, PresetSounds().Count);
             float h = 10 + 3 * 32 + 8 + 10;
-            if (!string.IsNullOrEmpty(J.Str(El(), "soundPath"))) h += WaveCard + 10;
+            if (pend != null) h += PendCard + 10; else if (!string.IsNullOrEmpty(J.Str(El(), "soundPath"))) h += WaveCard + 10;
             if (n > 0) h += 22 + n * 28 + 8 + 10;
             return h;
         }
@@ -135,11 +135,11 @@ namespace DMNoteKeyViewer
             Ui.Box(bImp, Ui.Hover(bImp) ? Ui.Hex("#38383b") : Ui.Hex("#303032"), 6);
             Ui.Box(bPlay, Ui.Hover(bPlay) ? Ui.Hex("#38383b") : Ui.Hex("#303032"), 6);
             Ui.Box(bClr, Ui.Hover(bClr) ? Ui.Hex("#38383b") : Ui.Hex("#303032"), 6);
-            Ui.Text(bImp, FilePicker.IsOpen ? "…" : "가져오기", 11.5f, Ui.Value, TextAnchor.MiddleCenter, true);
+            Ui.Text(bImp, FilePicker.IsOpen ? "…" : rip != null ? "꺼내는 중…" : "가져오기", 11.5f, Ui.Value, TextAnchor.MiddleCenter, true);
             Ui.Text(bPlay, "듣기", 11.5f, string.IsNullOrEmpty(cur) ? Ui.Dim : Ui.Value, TextAnchor.MiddleCenter, true);
             Ui.Text(bClr, "지우기", 11.5f, string.IsNullOrEmpty(cur) ? Ui.Dim : Ui.Value, TextAnchor.MiddleCenter, true);
             if (Ui.Click(bImp)) ImportSound();
-            if (Ui.Click(bPlay) && !string.IsNullOrEmpty(cur) && SoundPlayer.Instance != null)
+            if (Ui.Click(bPlay) && !string.IsNullOrEmpty(cur) && pend == null && SoundPlayer.Instance != null)
             {
                 if (SoundPlayer.Instance.Clip(ov.CurrentPreset, cur) == null) Toast("불러오는 중이거나 읽을 수 없는 소리예요");
                 PlaySound(el);
@@ -147,7 +147,8 @@ namespace DMNoteKeyViewer
             if (Ui.Click(bClr) && !string.IsNullOrEmpty(cur)) { SetSound(el, null); Changed(); }
 
             float ly = y + 10 + 3 * 32 + 8 + 10;
-            if (!string.IsNullOrEmpty(cur)) { DrawWave(e, el, cur, x + 10, ly, cw); ly += WaveCard + 10; }
+            if (pend != null) { DrawPend(e, el, x + 10, ly, cw); ly += PendCard + 10; }
+            else if (!string.IsNullOrEmpty(cur)) { DrawWave(e, el, cur, x + 10, ly, cw); ly += WaveCard + 10; }
             var list = PresetSounds();
             if (list.Count == 0) return;
             Ui.Text(Ui.R(x + 12, ly, cw, 20), "프리셋 안 소리", 11, Ui.Dim);
@@ -174,17 +175,27 @@ namespace DMNoteKeyViewer
             }
         }
 
+        const string SoundFiles = "*.wav;*.mp3;*.ogg;*.mp4;*.m4v;*.mov;*.webm;*.mkv;*.avi;*.wmv;*.m4a;*.aac;*.flac;*.wma";
+
         void ImportSound()
         {
             if (FilePicker.IsOpen) return;
             int kind = selKind, index = selIndex;
-            FilePicker.OpenFor(Main.PresetDir, Loc.T("소리") + " (*.wav;*.mp3;*.ogg)\0*.wav;*.mp3;*.ogg\0" + Loc.T("모든 파일") + " (*.*)\0*.*\0\0", Loc.T("키 소리 선택"), path =>
+            FilePicker.OpenFor(Main.PresetDir, Loc.T("소리·영상") + " (wav, mp3, ogg, mp4, webm…)\0" + SoundFiles + "\0" + Loc.T("모든 파일") + " (*.*)\0*.*\0\0", Loc.T("키 소리 선택"), path =>
             {
-                byte[] data;
-                try { data = File.ReadAllBytes(path); }
+                byte[] data; string ext = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+                try
+                {
+                    // 영상이거나 큰 소리 파일이면 소리를 꺼내서 쓸 부분만 넣어요
+                    if (ext != "wav" && ext != "mp3" && ext != "ogg" || new FileInfo(path).Length > 8 * 1024 * 1024)
+                    {
+                        if (selKind == kind && selIndex == index && El() != null) StartRip(path);
+                        return;
+                    }
+                    data = File.ReadAllBytes(path);
+                }
                 catch (Exception ex) { Toast(Loc.F("소리를 읽지 못했어요: {0}", ex.Message)); return; }
-                if (data.Length > 8 * 1024 * 1024) { Toast("소리 파일이 너무 커요 (8MB까지)"); return; }
-                string ext = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+                DropRip();
                 string reference = ov.AddSound(data, ext, Path.GetFileNameWithoutExtension(path));
                 if (reference == null || selKind != kind || selIndex != index || El() == null) return;
                 var t = El();

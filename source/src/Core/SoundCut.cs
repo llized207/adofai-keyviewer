@@ -68,6 +68,18 @@ namespace DMNoteKeyViewer.Core
             }
         }
 
+        public static void Peaks(short[] src, int frames, int channels, int max, out float[] lo, out float[] hi)
+        {
+            int n = Math.Max(1, Math.Min(max, frames));
+            lo = new float[n]; hi = new float[n];
+            for (int b = 0; b < n; b++)
+            {
+                int i = (int)((long)b * frames / n) * channels, end = (int)((long)(b + 1) * frames / n) * channels, l = 0, h = 0;
+                for (; i < end; i++) { int v = src[i]; if (v < l) l = v; else if (v > h) h = v; }
+                lo[b] = l / 32768f; hi[b] = h / 32768f;
+            }
+        }
+
         /// <summary>파형 그림의 진하기 (w×h, 위에서부터). 볼륨까지 곱한 모양이에요.</summary>
         public static byte[] Picture(float[] lo, float[] hi, int w, int h, float gain)
         {

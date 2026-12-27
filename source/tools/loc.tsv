@@ -128,6 +128,16 @@ Y축 자동 보정	Auto Y correction	Y轴自动校正	Y軸の自動補正
 가져오기	Import	导入	取り込み
 듣기	Listen	试听	試聴
 지우기	Clear	清除	クリア
+정지	Stop	停止	停止
+소리·영상	Sounds & videos	音频和视频	サウンド・動画
+꺼내는 중…	Extracting…	提取中…	抽出中…
+이 영상에는 소리가 없어요	This video has no sound	该视频没有声音	この動画には音声がありません
+이 파일에서 소리를 꺼내지 못했어요. mp4로 바꿔 보세요	Couldn't get the sound from this file. Try converting it to mp4	无法从该文件提取声音，请尝试转换为 mp4	このファイルから音声を取り出せませんでした。mp4に変換してみてください
+윈도우에 미디어 기능이 없어요 (윈도우 설정의 선택적 기능에서 미디어 기능 팩을 추가해 주세요)	Windows media features are missing (add the Media Feature Pack under Optional features in Windows Settings)	Windows 缺少媒体功能（请在 Windows 设置的可选功能中添加媒体功能包）	Windowsのメディア機能がありません（Windowsの設定のオプション機能でメディア機能パックを追加してください）
+다른 요소를 골라서 소리 꺼내기를 취소했어요	Sound extraction canceled because another element was selected	已选择其他元素，提取声音已取消	別の要素を選んだため、音声の抽出をキャンセルしました
+앞 {0}분만 가져왔어요. 사운드 설정에서 쓸 부분을 골라 주세요	Only the first {0} minutes were loaded. Pick the part to use in Sound settings	仅载入前 {0} 分钟，请在音效设置中选择要使用的部分	最初の{0}分だけ読み込みました。サウンド設定で使う部分を選んでください
+소리가 길어요. 사운드 설정에서 쓸 부분을 골라 주세요	This sound is long. Pick the part to use in Sound settings	声音较长，请在音效设置中选择要使用的部分	サウンドが長いです。サウンド設定で使う部分を選んでください
+쓸 부분을 고르고 [넣기]를 눌러 주세요 ({0}초까지)	Pick a part and press [Add] (up to {0} s)	选择要使用的部分，然后点击[添加]（最长 {0} 秒）	使う部分を選んで[入れる]を押してください（{0}秒まで）
 소리 불러오는 중…	Loading sound…	正在加载音频…	サウンドを読み込み中…
 읽을 수 없는 소리예요	This sound can't be read	无法读取该音频	読み取れないサウンドです
 {0} ~ {1}초 (길이 {2}초)	{0} – {1} s (length {2} s)	{0} ~ {1} 秒（长度 {2} 秒）	{0} ～ {1} 秒（長さ {2} 秒）

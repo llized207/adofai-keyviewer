@@ -899,6 +899,12 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       var scI=SoundCut.Picture(new float[]{0,-1,0},new float[]{0,1,.5f},3,10,1); string scS=""; for(int sci=0;sci<3;sci++){ int scc=0; for(int scj=0;scj<10;scj++) if(scI[scj*3+sci]>127) scc++; scS+=scc+" "; } Eq("sound picture", scS, "2 10 4 ");
       var scE=new Dictionary<string,object>{{"soundVolume",900.0}}; SoundCut.Write(scE,12.34f,500,500); Eq("sound write", Json.Write(scE)+SoundCut.Volume(scE), "{\"soundVolume\":900,\"soundStart\":12.3}5"); SoundCut.Write(scE,0,300,500); Eq("sound write2", SoundCut.Start(scE)+" "+SoundCut.End(scE), "0 300");
     }
+    { // 영상에서 꺼낸 소리 모으기, WAV
+      var sgG=new SoundGather(); OkN("gather fmt", sgG.Format(2,48000,16,false) && sgG.Format(2,48000,16,false) && !sgG.Format(2,44100,16,false) && !new SoundGather().Format(2,48000,12,false));
+      var sgB=new byte[]{1,0,2,0,3,0,4,0,5,0,6,0}; sgG.Add(sgB,3,100); var sgC=new byte[9]; Array.Copy(sgB,3,sgC,0,9); sgG.Add(sgC,9,100); Eq("gather split", sgG.Frames+" "+sgG.Data[0]+sgG.Data[1]+sgG.Data[2]+sgG.Data[3]+sgG.Data[4]+sgG.Data[5], "3 123456"); sgG.Add(sgB,12,4); Eq("gather max", sgG.Frames.ToString(), "4");
+      var sgF=new SoundGather(); sgF.Format(6,48000,32,true); var sgX=new byte[24]; Buffer.BlockCopy(new[]{.5f,0f,0f,1f,0f,.5f},0,sgX,0,24); sgF.Add(sgX,24,10); Eq("gather 5.1", sgF.Channels+" "+(sgF.Data[0]/32768f).ToString("0.00")+" "+(sgF.Data[1]/32768f).ToString("0.00"), "2 0.30 0.21");
+      int sgH,sgR; var sgW=WavFile.Read(WavFile.Write(new short[]{100,-100,200,-200,300,-300},2,44100,1,2),out sgH,out sgR); Eq("wav", sgH+" "+sgR+" "+sgW.Length+" "+Math.Round(sgW[0]*32768)+" "+Math.Round(sgW[3]*32768), "2 44100 4 200 -300"); OkN("wav broken", WavFile.Read(new byte[20],out sgH,out sgR)==null);
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }
