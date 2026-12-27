@@ -910,6 +910,13 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       var tmB=new SoundGather(); tmB.Format(1,4000,16,false); tmB.Add(new byte[]{100,0,200,0},4,100);
       var tmM=SoundGather.Mix(new List<SoundGather>{tmA,tmB}); string tmS=tmM.Rate+" "+tmM.Channels+" "+tmM.Frames+":"; for(int tmi=0;tmi<tmM.Frames*2;tmi++) tmS+=" "+tmM.Data[tmi]; Eq("track mix", tmS, "8000 2 4: 100 100 1150 -850 1200 -800 200 200"); OkN("track peak", tmA.Peak()==1000 && tmA.Frames==3);
     }
+    { // 키 소리 섞기 (빠른 출력)
+      var kmC=KeyMixer.Convert(new[]{.1f,.2f,.3f},1,48000,48000); Eq("mixer mono", kmC.Length+" "+kmC[2]+" "+kmC[3], "6 0.2 0.2");
+      var kmS=new float[4410]; for(int kmi=0;kmi<4410;kmi++) kmS[kmi]=(float)Math.Sin(kmi*2*Math.PI*440/44100); var kmR=KeyMixer.Convert(kmS,1,44100,48000); double kmE=0; for(int kmi=100;kmi<4700;kmi++) kmE=Math.Max(kmE,Math.Abs(kmR[kmi*2]-Math.Sin(kmi*2*Math.PI*440/48000))); OkN("mixer rate "+kmE, kmR.Length==9600 && kmE<.001);
+      var kmM=new KeyMixer(); var kmB=new float[20]; OkN("mixer idle", !kmM.Fill(kmB,10)); int kmI=kmM.Play(new[]{.1f,.1f,.2f,.2f,.3f,.3f},.5f); kmM.Play(new[]{.1f,-.1f},1); OkN("mixer fill", kmM.Fill(kmB,2) && Math.Abs(kmB[0]-.15f)<1e-6 && Math.Abs(kmB[1]+.05f)<1e-6 && Math.Abs(kmB[2]-.1f)<1e-6 && kmM.Position(kmI)==2);
+      kmM.Fill(kmB,10); OkN("mixer end", kmM.Position(kmI)==-1 && Math.Abs(kmB[0]-.15f)<1e-6 && kmB[2]==0 && !kmM.Fill(kmB,10)); int kmL=0; for(int kmi=0;kmi<30;kmi++){ int kmN=kmM.Play(new float[2000],1); if(kmi==6) kmL=kmN; } OkN("mixer oldest", kmM.Position(kmL)==0 && kmM.Position(kmL-1)==-1);
+      float kmA=1970,kmZ=0; SoundCut.Stale(196,ref kmA,ref kmZ); OkN("stale cut", kmA==0&&kmZ==0); kmA=10; kmZ=100; SoundCut.Stale(196,ref kmA,ref kmZ); OkN("good cut", kmA==10&&kmZ==100);
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

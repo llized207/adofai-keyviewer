@@ -139,6 +139,7 @@ namespace DMNoteKeyViewer.Core
             new[] { "지우기", "Clear", "清除", "クリア" },
             new[] { "정지", "Stop", "停止", "停止" },
             new[] { "소리·영상", "Sounds & videos", "音频和视频", "サウンド・動画" },
+            new[] { "빠른 재생 (지연 줄이기)", "Fast playback (less delay)", "快速播放（减少延迟）", "高速再生（遅延を減らす）" },
             new[] { "소리 트랙", "Audio track", "音轨", "音声トラック" },
             new[] { "전부 합치기", "Mix all", "全部混合", "すべてミックス" },
             new[] { "트랙 {0}", "Track {0}", "音轨 {0}", "トラック {0}" },

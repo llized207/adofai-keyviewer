@@ -25,6 +25,9 @@ namespace DMNoteKeyViewer.Core
             if (end >= total - 0.05f) el.Remove(EndKey); else el[EndKey] = Math.Round((double)end, 1);
         }
 
+        /// <summary>시작이 소리 끝보다 뒤면 다른 소리에서 딸려 온 값이에요. 자르지 않은 걸로 봐요.</summary>
+        public static void Stale(float total, ref float start, ref float end) { if (start > total - MinMs || end > 0 && end <= start) { start = 0; end = 0; } }
+
         /// <summary>ms → 몇 번째 샘플부터 몇 개 (한 채널 기준). 소리가 바뀌어 자리가 밖이면 안으로 맞춰요.</summary>
         public static void Range(int frames, int rate, float startMs, float endMs, out int at, out int count)
         {

@@ -215,14 +215,19 @@ namespace DMNoteKeyViewer
                 string a = el.ContainsKey(k) ? Json.Write(el[k]) : null;
                 if (a != b) changed.Add(k);
             }
+            // 자른 자리는 소리와 한 묶음: 소리를 바꾸면 같이 옮기고, 소리가 다른 키에는 안 옮겨요
+            bool newSound = changed.Contains("soundPath");
+            if (newSound) foreach (var k in new[] { SoundCut.StartKey, SoundCut.EndKey }) if (!changed.Contains(k)) changed.Add(k);
             if (changed.Count > 0)
                 foreach (var e in sel)
                 {
                     if (KindOf(e) != selKind || IndexOf(e) == selIndex) continue;
                     var t = ElAt(e);
                     if (t == null) continue;
+                    bool sameSound = newSound || J.Str(t, "soundPath") == J.Str(el, "soundPath");
                     foreach (var k in changed)
                     {
+                        if (!sameSound && (k == SoundCut.StartKey || k == SoundCut.EndKey)) continue;
                         if (k == SubNote.Name) { CopySubChange(before, el, t); continue; } // 보조키는 바뀐 설정만 (어느 키인지는 키마다 그대로)
                         if (!el.ContainsKey(k)) t.Remove(k);
                         else t[k] = Json.Parse(Json.Write(el[k]));

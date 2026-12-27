@@ -161,8 +161,8 @@ namespace DMNoteKeyViewer
             if (wave == null) { Ui.Box(Ui.R(x + 4, wy, cw - 8, WaveH), Ui.Hex("#19191a"), 6); Ui.Text(Ui.R(x + 12, wy, cw - 24, WaveH), sp != null && sp.Failed(cur) ? "읽을 수 없는 소리예요" : "소리 불러오는 중…", 11.5f, Ui.Dim, TextAnchor.MiddleCenter); }
             else
             {
-                float total = wave.Ms, end = SoundCut.End(el), least = Mathf.Min(total, SoundCut.MinMs);
-                float a = Mathf.Min(SoundCut.Start(el), total - least), b = end <= 0 ? total : Mathf.Clamp(end, a + least, total);
+                float total = wave.Ms, a = SoundCut.Start(el), end = SoundCut.End(el), least = Mathf.Min(total, SoundCut.MinMs);
+                SoundCut.Stale(total, ref a, ref end); float b = end <= 0 ? total : Mathf.Clamp(end, a + least, total);
                 WaveArea(e, el, wave, gain, a, b, float.MaxValue, cur, x, wy, cw);
                 if (cutDrag != 0) { a = cutA; b = cutB; }
                 bool cut = a > 0 || b < total; float iy = wy + WaveH;

@@ -97,7 +97,7 @@ Ctrl+F10 → [프리셋] → [편집 열기]로 DM Note의 편집 화면을 참�
 - 입력: 게임 창 포커스와 상관없이 읽어요 (넘패드·한/영·한자·마우스 버튼 포함. 맥은 권한을 켰을 때)
 
 ### 이것도 돼요
-키 소리(wav·mp3·ogg 또는 영상에서 꺼낸 소리(트랙이 여러 개면 합치거나 골라서), 파형을 보며 앞뒤 자르기, 볼륨 500%까지), 텍스트 요소, 그래프, 노브(마우스 휠), 커서 트래커, 움직이는 GIF·WebP 이미지(손실·무손실 모두), 글자 그라데이션(회전한 키 포함), 프리셋 글꼴, 영상, 웹캠(캠), 모니터 화면(고른 모니터를 실시간으로. 이 컴퓨터에서 직접 고른 모니터만 보여요), 버츄얼 요소
+키 소리(wav·mp3·ogg 또는 영상에서 꺼낸 소리(트랙이 여러 개면 합치거나 골라서), 파형을 보며 앞뒤 자르기, 볼륨 500%까지, 게임을 거치지 않는 빠른 재생으로 지연 줄이기), 텍스트 요소, 그래프, 노브(마우스 휠), 커서 트래커, 움직이는 GIF·WebP 이미지(손실·무손실 모두), 글자 그라데이션(회전한 키 포함), 프리셋 글꼴, 영상, 웹캠(캠), 모니터 화면(고른 모니터를 실시간으로. 이 컴퓨터에서 직접 고른 모니터만 보여요), 버츄얼 요소
 
 **버츄얼 (실험적 기능)**: Ctrl+F10 → [표시]에서 [실험적 기능]을 켜야 쓸 수 있어요. 웹페이지(.html)로 만든 2D 캐릭터를 게임 안에 띄워요. 표정·보이는 곳(전신·상반신·얼굴)·시선을 고르고, 깜빡·끄덕·도리도리를 버튼이나 단축키로 시킬 수 있어요. 웹캠으로 고개·눈·입·웃음을 따라 하게 하거나 마이크로 입을 움직일 수 있어요. 얼굴 추적은 컴퓨터 안에서만 계산하고 영상·소리를 저장하거나 보내지 않아요. 머리·몸·뒷머리·눈동자 그림이 정해진 모양으로 들어 있는 파일만 읽어요 (Live2D·VRM은 안 돼요). 자기 캐릭터로 만드는 방법: [버츄얼 파일 만들기](avatar/README.md). 맥에서는 웹캠·마이크를 못 써요
 
@@ -221,7 +221,7 @@ You can also open it with Ctrl+F10 → [Preset] → [Open editor]. It runs insid
 - Input: read whether or not the game window has focus (including the numpad, Korean/English and Hanja keys, and mouse buttons; on a Mac, once you allow it)
 
 ### Also included
-Key sounds (from wav, mp3 and ogg files or the audio of a video, mixing or picking from multiple audio tracks; trim the start and end on a waveform, volume up to 500%), text elements, graphs, knobs (mouse wheel), a cursor tracker, animated GIF and WebP images (lossy and lossless), gradient text (also on rotated keys), preset fonts, and video, webcam and monitor view elements (a live view of the monitor you pick; only monitors picked on your own PC are shown), plus avatars
+Key sounds (from wav, mp3 and ogg files or the audio of a video, mixing or picking from multiple audio tracks; trim the start and end on a waveform, volume up to 500%, and low-latency playback that bypasses the game's audio buffer on Windows), text elements, graphs, knobs (mouse wheel), a cursor tracker, animated GIF and WebP images (lossy and lossless), gradient text (also on rotated keys), preset fonts, and video, webcam and monitor view elements (a live view of the monitor you pick; only monitors picked on your own PC are shown), plus avatars
 
 **Avatars (experimental)**: turn on "Experimental features" in Ctrl+F10 → [Display] first. Show a 2D character built as a web page (.html) inside the game. Pick its expression, framing (full body, upper body, face) and gaze, make it blink, nod or shake its head with a button or a hotkey, let it follow your head, eyes, mouth and smile through your webcam, or move its mouth with your microphone. Face tracking runs only on your computer; no video or sound is saved or sent. Only files that contain head, body, back hair and iris images in the expected layout work (not Live2D or VRM). To use your own character, see [Making an avatar file](avatar/README.md#english). The webcam and microphone are not available on Mac
 

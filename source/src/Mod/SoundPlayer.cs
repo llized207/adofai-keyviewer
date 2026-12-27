@@ -45,6 +45,7 @@ namespace DMNoteKeyViewer
 
         void OnDestroy()
         {
+            FastAudio.Set(false);
             Clear();
             if (Instance == this) Instance = null;
         }
@@ -55,7 +56,7 @@ namespace DMNoteKeyViewer
             foreach (var c in clips.Values) if (c != null) Destroy(c);
             clips.Clear();
             foreach (var c in shaped.Values) if (c != null) Destroy(c);
-            shaped.Clear(); waves.Clear(); wanted.Clear(); shown = null;
+            shaped.Clear(); waves.Clear(); wanted.Clear(); shown = null; fast.Clear(); FastAudio.Mixer.Clear(); shownFast = 0;
             failed.Clear();
         }
 
@@ -82,7 +83,7 @@ namespace DMNoteKeyViewer
             r = c;
             try
             {
-                int at, n, ch = c.channels; SoundCut.Range(c.samples, c.frequency, s.A, s.B, out at, out n);
+                int at, n, ch = c.channels; float a = s.A, b = s.B; SoundCut.Stale(c.samples * 1000f / c.frequency, ref a, ref b); SoundCut.Range(c.samples, c.frequency, a, b, out at, out n);
                 var src = Samples(c);
                 if (src != null && n > 0)
                 {
@@ -101,6 +102,22 @@ namespace DMNoteKeyViewer
             return d.Length > 0 && c.GetData(d, 0) ? d : null;
         }
 
+        // ── 빠른 출력 (FastAudio)에 넣을 모양 ──
+        readonly Dictionary<Shape, float[]> fast = new Dictionary<Shape, float[]>(); int fastRate;
+
+        /// <summary>미리 바꿔 둔 소리. 없으면 (만들 수 있으면) 만들어요. 빠른 출력이 안 되면 null.</summary>
+        float[] Fast(Preset preset, Shape s, bool make)
+        {
+            int hz = FastAudio.Rate; if (hz == 0) return null;
+            if (fastRate != hz) { fast.Clear(); fastRate = hz; }
+            float[] f; if (fast.TryGetValue(s, out f) || !make) return f;
+            var c = Shaped(preset, s); if (c == null) return null;
+            var d = Samples(c); if (d == null) return null;
+            return fast[s] = KeyMixer.Convert(d, c.channels, c.frequency, hz);
+        }
+
+        int shownFast;
+
         /// <summary>처음 누를 때 늦거나 안 들리지 않게, 이 화면의 키 소리를 미리 준비해요 (한 프레임에 하나씩).</summary>
         public void Warm(Preset preset, IList<KeyElement> keys)
         {
@@ -110,6 +127,7 @@ namespace DMNoteKeyViewer
                 string path = k.Raw != null && J.Bool(k.Raw, "soundEnabled", false) ? J.Str(k.Raw, "soundPath") : null;
                 if (!string.IsNullOrEmpty(path)) wanted.Add(ShapeOf(path, SoundCut.Volume(k.Raw), SoundCut.Start(k.Raw), SoundCut.End(k.Raw)));
             }
+            FastAudio.Set(Main.Settings.FastSound && wanted.Count > 0);
             try
             {
                 if (warming != null) StopCoroutine(warming);
@@ -127,6 +145,12 @@ namespace DMNoteKeyViewer
                 for (float until = Time.unscaledTime + 10; loading.Contains(s.Ref) && Time.unscaledTime < until;) yield return null;
                 if (!shaped.ContainsKey(s)) Shaped(preset, s);
             }
+            // 빠른 출력이 켜지길 잠깐 기다렸다가 거기 맞는 모양으로도
+            for (float until = Time.unscaledTime + 3; Main.Settings.FastSound && !Plat.Mac && list.Count > 0 && FastAudio.Rate == 0 && Time.unscaledTime < until;) yield return null;
+            foreach (var s in list) { if (FastAudio.Rate == 0) break; Fast(preset, s, true); yield return null; }
+            List<Shape> gone = null;
+            foreach (var kv in fast) if (!wanted.Contains(kv.Key)) (gone = gone ?? new List<Shape>()).Add(kv.Key);
+            if (gone != null) foreach (var s in gone) fast.Remove(s);
             // 안 쓰게 된 것은 지워요 (재생 중인 건 다음에)
             List<Shape> old = null;
             foreach (var kv in shaped) if (!wanted.Contains(kv.Key) && !InUse(kv.Value)) (old = old ?? new List<Shape>()).Add(kv.Key);
@@ -170,13 +194,17 @@ namespace DMNoteKeyViewer
             tryClip.SetData(f, 0);
             var v = voices[nextVoice]; nextVoice = (nextVoice + 1) % voices.Length;
             v.Stop(); v.clip = tryClip; v.volume = 1; v.Play();
-            shown = v; shownRef = tag; shownFrom = fromMs;
+            shown = v; shownFast = 0; shownRef = tag; shownFrom = fromMs;
         }
 
-        public void StopShown() { if (shown != null && shown.isPlaying) shown.Stop(); }
+        public void StopShown() { if (shownFast != 0) { FastAudio.Mixer.Stop(shownFast); shownFast = 0; } if (shown != null && shown.isPlaying) shown.Stop(); }
 
         /// <summary>마지막으로 튼 소리가 이것이면 지금 원본의 몇 ms를 지나는지, 아니면 -1.</summary>
-        public float PlayingAt(string reference) { return shown != null && shownRef == reference && shown.isPlaying ? shownFrom + shown.time * 1000 : -1; }
+        public float PlayingAt(string reference)
+        {
+            if (shownFast != 0 && shownRef == reference) { int p = FastAudio.Mixer.Position(shownFast); return p < 0 || fastRate == 0 ? -1 : shownFrom + p * 1000f / fastRate; }
+            return shown != null && shownRef == reference && shown.isPlaying ? shownFrom + shown.time * 1000 : -1;
+        }
 
         /// <summary>키를 눌렀을 때 (메인 스레드).</summary>
         public void OnKey(Preset preset, KeyElement k, int serial)
@@ -192,7 +220,15 @@ namespace DMNoteKeyViewer
         public void Play(Preset preset, string reference, float volume, float start = 0, float end = 0)
         {
             if (preset == null || string.IsNullOrEmpty(reference)) return;
-            var clip = Shaped(preset, ShapeOf(reference, volume, start, end));
+            var shape = ShapeOf(reference, volume, start, end);
+            var quick = Fast(preset, shape, true);
+            if (quick != null)
+            {
+                shownFast = FastAudio.Mixer.Play(quick, Mathf.Clamp01(volume) * AudioListener.volume);
+                shown = null; shownRef = reference; shownFrom = start;
+                return;
+            }
+            var clip = Shaped(preset, shape);
             if (clip == null) return;
             var v = voices[nextVoice];
             nextVoice = (nextVoice + 1) % voices.Length;
@@ -200,7 +236,7 @@ namespace DMNoteKeyViewer
             v.clip = clip;
             v.volume = Mathf.Clamp01(volume);
             v.Play();
-            shown = v; shownRef = reference; shownFrom = start;
+            shown = v; shownFast = 0; shownRef = reference; shownFrom = start;
         }
 
         /// <summary>미리 불러 두기 (편집 화면에서 고른 직후 등).</summary>

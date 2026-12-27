@@ -107,10 +107,12 @@ namespace DMNoteKeyViewer
             return l;
         }
 
+        static int SoundRows { get { return Plat.Mac ? 3 : 4; } }
+
         float SoundHeight()
         {
             int n = Mathf.Min(6, PresetSounds().Count);
-            float h = 10 + 3 * 32 + 8 + 10;
+            float h = 10 + SoundRows * 32 + 8 + 10;
             if (pend != null) h += PendCard + 10; else if (!string.IsNullOrEmpty(J.Str(El(), "soundPath"))) h += WaveCard + 10;
             if (n > 0) h += 22 + n * 28 + 8 + 10;
             return h;
@@ -120,10 +122,11 @@ namespace DMNoteKeyViewer
         {
             float cw = w - 20;
             string cur = J.Str(el, "soundPath");
-            Ui.Box(Ui.R(x + 10, y + 10, cw, 3 * 32 + 8), Ui.Card, 9);
+            Ui.Box(Ui.R(x + 10, y + 10, cw, SoundRows * 32 + 8), Ui.Card, 9);
             float ry = y + 14;
             DrawRow(new Row { Kind = RK.Toggle, Label = "키 사운드 사용", GetB = () => J.Bool(el, "soundEnabled", false), SetB = v => { el["soundEnabled"] = v; Changed(); } }, x + 10, ry, cw, el);
             ry += 32;
+            if (!Plat.Mac) { DrawRow(new Row { Kind = RK.Toggle, Label = "빠른 재생 (지연 줄이기)", GetB = () => settings.FastSound, SetB = v => { settings.FastSound = v; Main.SaveSettings(); if (Sc != null && SoundPlayer.Instance != null) SoundPlayer.Instance.Warm(ov.CurrentPreset, Sc.Layout.Keys); } }, x + 10, ry, cw, el); ry += 32; }
             Ui.Text(Ui.R(x + 20, ry, 70, 32), "선택 파일", 12.5f, Ui.Label);
             string nm = SoundName(cur) ?? "없음";
             Ui.TextFit(Ui.R(x + 84, ry, cw - 84, 32), nm, 12, string.IsNullOrEmpty(cur) ? Ui.Dim : Ui.Value, TextAnchor.MiddleRight, true);
@@ -146,7 +149,7 @@ namespace DMNoteKeyViewer
             }
             if (Ui.Click(bClr) && !string.IsNullOrEmpty(cur)) { SetSound(el, null); Changed(); }
 
-            float ly = y + 10 + 3 * 32 + 8 + 10;
+            float ly = y + 10 + SoundRows * 32 + 8 + 10;
             if (pend != null) { float ph = PendCard; DrawPend(e, el, x + 10, ly, cw); ly += ph + 10; } // (누르면 pend가 사라져요)
             else if (!string.IsNullOrEmpty(cur)) { DrawWave(e, el, cur, x + 10, ly, cw); ly += WaveCard + 10; }
             var list = PresetSounds();
@@ -429,7 +432,7 @@ namespace DMNoteKeyViewer
 
             if (pose == null) return;
             // 트리거 키
-            Ui.Box(Ui.R(x + 10, ry, cw, 3 * 32 + 8), Ui.Card, 9);
+            Ui.Box(Ui.R(x + 10, ry, cw, SoundRows * 32 + 8), Ui.Card, 9);
             var trig = J.Arr(pose, "triggers") ?? new List<object>();
             var names = new List<string>();
             foreach (var t in trig) names.Add(KeyNameById(Convert.ToString(t)));
