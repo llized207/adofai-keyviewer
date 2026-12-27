@@ -1024,6 +1024,7 @@ namespace DMNoteKeyViewer.Core
             new[] { "말 끝나고 유지", "Hold after speaking", "说完后保持", "話し終えた後の維持" },
             new[] { "마이크 켜기", "Use microphone", "开启麦克风", "マイクを使う" },
             new[] { "지금 소리", "Sound now", "当前音量", "今の音量" },
+            new[] { "잡음 제거", "Noise removal", "降噪", "ノイズ除去" },
             new[] { "마이크를 켜는 중…", "Starting mic…", "正在开启…", "マイク起動中…" },
             new[] { "목소리", "Voice", "声音", "声" },
             new[] { "넣기", "Add", "添加", "入れる" },

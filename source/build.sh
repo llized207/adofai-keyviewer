@@ -34,7 +34,7 @@ cat > build/AssemblyInfo.cs <<EOF
 EOF
 
 LOG=build/compile.log
-$CSC -nologo -target:library -unsafe -optimize+ -warn:4 -out:"$OUT/$ID/$ID.dll" "${REFS[@]}" \
+$CSC -nologo -target:library -unsafe -optimize+ -warn:4 -resource:data/rnnoise.bin,rnnoise.bin -out:"$OUT/$ID/$ID.dll" "${REFS[@]}" \
   build/AssemblyInfo.cs src/Core/*.cs src/Mod/*.cs src/Mod/Editor/*.cs 2>&1 | tee "$LOG"
 if grep -q "warning" "$LOG"; then echo "경고가 있어요 (경고 0개 유지)"; exit 1; fi
 
@@ -42,7 +42,7 @@ cp Info.json README.txt data/cutout.bin data/facenet.bin "$OUT/$ID/"
 # 라이선스 (GPL-3.0: 라이선스 전문, 원본 DM Note 라이선스, 수정 내역을 같이 배포해요)
 cp LICENSE NOTICE.md THIRD_PARTY_NOTICES.txt "$OUT/$ID/"
 mkdir -p "$OUT/$ID/licenses/DM_Note"
-cp licenses/BROTLI_LICENSE.txt licenses/GO_X_IMAGE_LICENSE.txt licenses/U2NET_LICENSE.txt "$OUT/$ID/licenses/"
+cp licenses/BROTLI_LICENSE.txt licenses/GO_X_IMAGE_LICENSE.txt licenses/U2NET_LICENSE.txt licenses/RNNOISE_LICENSE.txt "$OUT/$ID/licenses/"
 cp licenses/DM_Note/LICENSE licenses/DM_Note/THIRD_PARTY_NOTICES.txt "$OUT/$ID/licenses/DM_Note/"
 mkdir -p "$OUT/$ID/Presets"
 cp presets/*.json "$OUT/$ID/Presets/" 2>/dev/null || true

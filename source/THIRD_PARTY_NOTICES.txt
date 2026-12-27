@@ -35,6 +35,19 @@ Copyright 2009 The Go Authors.
 License: BSD-3-Clause — 전문은 licenses/GO_X_IMAGE_LICENSE.txt
 
 
+RNNoise (마이크 잡음 제거)
+------------------------
+
+src/Core/VoiceClean.cs는 RNNoise v0.1.1을 C#으로 옮겨 고친 것이고,
+dll에 들어 있는 rnnoise.bin은 그 모델(rnn_data.c)의 값을 그대로 옮긴 거예요.
+Copyright (c) 2017, Mozilla
+Copyright (c) 2007-2017, Jean-Marc Valin
+Copyright (c) 2005-2017, Xiph.Org Foundation
+Copyright (c) 2003-2004, Mark Borgerding
+License: BSD-3-Clause — 전문은 licenses/RNNOISE_LICENSE.txt
+https://github.com/xiph/rnnoise
+
+
 U²-Net (누끼 따기 모델)
 ----------------------
 

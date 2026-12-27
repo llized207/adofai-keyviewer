@@ -98,6 +98,7 @@ namespace DMNoteKeyViewer
                 GetS = () => settings.PuppetMicDev ?? "", SetS = v => { settings.PuppetMicDev = v; Main.SaveSettings(); cardsStale = true; },
             });
             c.Rows.Add(new Row { Kind = RK.Number, Id = "pmic", Label = "마이크 감도", Suffix = "%", GetN = () => settings.PuppetMicGain, SetN = v => { settings.PuppetMicGain = Mathf.Clamp(v, 10, 1000); Main.SaveSettings(); } });
+            c.Rows.Add(new Row { Kind = RK.Toggle, Label = "잡음 제거", GetB = () => settings.PuppetMicClean, SetB = v => { settings.PuppetMicClean = v; Main.SaveSettings(); } });
         }
 
         float meterNow;

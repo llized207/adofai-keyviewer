@@ -377,6 +377,7 @@ namespace DMNoteKeyViewer
         public static bool Talking { get { return gate.Talking; } }
         public static bool On { get { return !ReferenceEquals(clip, null); } }
         static AudioClip clip; static string dev; static float retry; static readonly float[] buf = new float[1024];
+        static MicClean clean; static float[] chunk; static int heard; // 잡음 제거에 넘긴 데까지
         static string[] names; static float namesAt = -100;
 
         /// <summary>맥은 앱에 마이크 설명이 없으면 켜는 순간 게임이 꺼져서 안 써요.</summary>
@@ -396,7 +397,7 @@ namespace DMNoteKeyViewer
             try { Read(); }
             catch (Exception e) { if (!failed) { failed = true; Main.Log("마이크 오류: " + e); } Stop(); }
         }
-        static bool failed;
+        static bool failed; static float lastRms;
 
         static void Read()
         {
@@ -411,23 +412,39 @@ namespace DMNoteKeyViewer
                 retry = now + 3; Stop();
                 if (Names().Length == 0 || want != null && Array.IndexOf(names, want) < 0) return;
                 int lo, hi; Microphone.GetDeviceCaps(want, out lo, out hi);
-                dev = want; clip = Microphone.Start(want, true, 1, hi == 0 ? 44100 : Mathf.Clamp(44100, lo, hi));
+                dev = want; clip = Microphone.Start(want, true, 1, hi == 0 ? VoiceClean.Rate : Mathf.Clamp(VoiceClean.Rate, lo, hi));
                 if (clip != null) clip.hideFlags = HideFlags.HideAndDontSave;
                 Main.Log(clip != null ? "마이크 켬" : "마이크를 켜지 못했어요");
                 return;
             }
+            float gain = s.PuppetMicGain / 100f, rms;
+            if (s.PuppetMicClean && MicClean.Ok)
+            {
+                // 새로 들어온 소리만 넘기고, 뒤에서 계산해 둔 "사람 목소리의 크기"를 받아요
+                if (clean == null) { clean = new MicClean(); heard = Microphone.GetPosition(dev); }
+                int ch = Mathf.Max(1, clip.channels), size = 480, total = clip.samples, pos = Microphone.GetPosition(dev), more = (pos - heard + total) % total;
+                if (chunk == null || chunk.Length != size * ch) chunk = new float[size * ch];
+                for (; more >= size; more -= size, heard = (heard + size) % total)
+                    if (clip.GetData(chunk, heard)) clean.Push(chunk, ch, clip.frequency);
+                rms = Mathf.Max(clean.Take(), lastRms * Mathf.Exp(-30 * Time.unscaledDeltaTime)); lastRms = rms;
+                Level = mouth ? Mathf.Clamp01((rms - .006f) * 9 * gain) : 0;
+                Loud = rms * gain; gate.Feed(Loud);
+                return;
+            }
+            if (clean != null) { clean.Stop(); clean = null; }
             int n = clip.samples, at = Microphone.GetPosition(dev) - buf.Length / Mathf.Max(1, clip.channels);
             if (at < 0) at += n;
             if (at < 0 || !clip.GetData(buf, at)) return;
             float sum = 0; for (int i = 0; i < buf.Length; i++) sum += buf[i] * buf[i];
-            float rms = Mathf.Sqrt(sum / buf.Length), gain = s.PuppetMicGain / 100f;
+            rms = Mathf.Sqrt(sum / buf.Length);
             Level = mouth ? Mathf.Clamp01((rms - .012f) * 9 * gain) : 0;
             Loud = rms * gain; gate.Feed(Loud);
         }
 
         public static void Stop()
         {
-            Level = Loud = 0; gate.Feed(0);
+            Level = Loud = lastRms = 0; gate.Feed(0);
+            if (clean != null) { clean.Stop(); clean = null; }
             if (clip == null) return;
             try { Microphone.End(dev); UnityEngine.Object.Destroy(clip); } catch (Exception) { }
             clip = null;

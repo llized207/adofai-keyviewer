@@ -14,6 +14,7 @@ class NullGfx : IGfx {
 }
 static class T {
   static int fail;
+  static void OkN(string name, bool ok){ if(!ok){fail++;Console.WriteLine("FAIL "+name);} }
   static void Eq(string name, string got, string want){ if(got!=want){fail++;Console.WriteLine("FAIL "+name+": "+got+" != "+want);} }
   static string L(uint vk,uint sc,uint fl){ return string.Join(",", KeyLabels.Build(vk,sc,fl)); }
   static int Main(){
@@ -877,6 +878,15 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       var xlA = ImageAdjust.Parse((Dictionary<string,object>)Json.Parse("{\"imageOutlineWidth\":3,\"extraBorders\":[{\"width\":2,\"out\":2,\"color\":\"#ff0000\"},{\"width\":2,\"out\":-4,\"color\":\"#00ff00\"}]}")); var xlS = xlA.Surround(xlI,1,1); string xlT = "";
       for (int xlX3=0;xlX3<14;xlX3++) { var xlQ2 = xlS.At(xlX3, xlS.H/2); xlT += xlQ2.A < .01f ? '.' : xlQ2.A < .99f ? '?' : xlQ2.R > .9f && xlQ2.G > .9f ? 'W' : xlQ2.R > .9f ? 'R' : xlQ2.G > .9f ? 'G' : 'B'; }
       Eq("line image", xlT + " " + xlS.W + " " + string.Join(",", xlA.Pads(1,1)), ".RRWWWBGGBBBBB 32 6,6,6,6");
+    }
+    { // 마이크 잡음 제거
+      // 같은 소리를 원본 RNNoise v0.1.1 (C)에 넣어 얻은 값: 목소리 확률 8개와 뒤 1초의 소리 크기
+      var vcm=new VoiceClean(System.IO.File.ReadAllBytes("data/rnnoise.bin")); uint vcq=7; var vcx=new float[480]; var vcy=new float[480]; double vcE=0; string vcS="";
+      for(int vf=0;vf<200;vf++){ for(int vi=0;vi<480;vi++){ vcq=unchecked(vcq*1664525u+1013904223u); int vt=(vf*480+vi)%320; vcx[vi]=(int)((vcq>>16)%2001)-1000+(vf/25%2==1?(160-vt)*30:0); }
+        float vp=vcm.Process(vcx,0,vcy); if(vf>=100) foreach(var vo in vcy) vcE+=vo*vo; if(vf%25==20) vcS+=vp.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture)+" "; }
+      Eq("rnnoise", vcS+Math.Sqrt(vcE/48000).ToString("0"), "0.468 1.000 0.013 1.000 0.006 1.000 0.006 1.000 1939");
+      for(int vi=0;vi<480;vi++) vcx[vi]=0; for(int vf=0;vf<200;vf++) vcm.Process(vcx,0,null); OkN("잡음 제거: 조용하면 0", vcm.Loud<1);
+      bool vcBad=false; try{ new VoiceClean(new byte[100]); }catch(Exception){ vcBad=true; } OkN("잡음 제거: 깨진 모델은 오류", vcBad);
     }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
