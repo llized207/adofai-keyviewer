@@ -192,6 +192,7 @@ namespace DMNoteKeyViewer
             if (sc == null) { CloseNow(false); return; }
             GUI.depth = -3000;
             var e = Event.current;
+            if (InputBlock.Dialog && (e.isMouse || e.isKey || e.type == EventType.ScrollWheel)) return; // 앞에 뜬 재시작 창의 클릭이에요
             if (e.type != EventType.Repaint && e.type != EventType.MouseMove) { cardsStale = true; tabNameAt = -1; } // 뭔가 눌렀으면 기억해 둔 건 다시
 
             // 창 크기: 화면 가로 약 66%, 세로 약 60% (DM Note 창 비율 그대로)

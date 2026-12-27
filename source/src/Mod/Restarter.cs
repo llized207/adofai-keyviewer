@@ -85,7 +85,8 @@ namespace DMNoteKeyViewer
             if (Running) return;
             var host = UpdatePrompt.Instance; if (host == null) { failed(); return; }
             Running = true;
-            host.StartCoroutine(Flow(failed));
+            try { host.StartCoroutine(Flow(failed)); }
+            catch (Exception e) { Running = false; Main.Log("재시작을 시작하지 못했어요: " + e.Message); failed(); }
         }
 
         static IEnumerator Flow(Action failed)

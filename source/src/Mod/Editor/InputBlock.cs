@@ -190,6 +190,7 @@ namespace DMNoteKeyViewer
         /// <summary>가운데 알림 창(UpdatePrompt)이 떠 있는 동안. 불러오는 화면처럼 패치는 새로 안 걸어요.</summary>
         public static void SetDialog(bool value) { dialogOpen = value; Apply(editorOpen || loadingOpen || dialogOpen); }
         static bool dialogOpen;
+        public static bool Dialog { get { return dialogOpen; } }
 
         static void Apply(bool value)
         {
