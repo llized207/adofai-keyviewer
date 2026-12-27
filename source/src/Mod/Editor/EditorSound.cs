@@ -21,7 +21,7 @@ namespace DMNoteKeyViewer
 
         // ── 영상에서 소리 꺼내기 ──
         const int PartMax = 40;                 // 프리셋에 넣는 길이 (초)
-        const float PendCard = 8 + WaveH + 26 + 22 + 30 + 6;
+        float PendCard { get { return 8 + WaveH + 26 + 22 + 30 + 6 + (pend.Tracks.Count > 1 ? RowPlain : 0); } }
         SoundRip.Job rip, pend;                 // 꺼내는 중 / 다 꺼냈는데 길어서 쓸 부분을 고르는 중
         object ripEl; float pendA, pendB;
 
@@ -45,9 +45,10 @@ namespace DMNoteKeyViewer
             if (rip == null || !rip.Done) return;
             var job = rip; rip = null;
             if (job.Error != null) { Toast(job.Error); DropRip(); return; }
-            if (job.Frames <= (long)job.Rate * PartMax) { pend = job; pendA = 0; pendB = job.Wave.Ms; UsePart(); return; }
-            pend = job; pendA = 0; pendB = 10000;
-            Toast(job.Cut ? Loc.F("앞 {0}분만 가져왔어요. 사운드 설정에서 쓸 부분을 골라 주세요", SoundRip.MaxSeconds / 60) : Loc.T("소리가 길어요. 사운드 설정에서 쓸 부분을 골라 주세요"));
+            bool fits = job.Frames <= (long)job.Rate * PartMax; pend = job; pendA = 0; pendB = fits ? job.Wave.Ms : 10000;
+            if (fits && job.Tracks.Count < 2) { UsePart(); return; }
+            Toast(job.Cut > 0 ? Loc.F("앞 {0}분만 가져왔어요. 사운드 설정에서 쓸 부분을 골라 주세요", job.Cut)
+                : job.Tracks.Count > 1 ? Loc.F("소리 트랙이 {0}개예요. 사운드 설정에서 쓸 트랙을 골라 주세요", job.Tracks.Count - 1) : Loc.T("소리가 길어요. 사운드 설정에서 쓸 부분을 골라 주세요"));
         }
 
         void PendRange(out int at, out int n)
@@ -72,6 +73,14 @@ namespace DMNoteKeyViewer
             Changed(); PlaySound(el);
         }
 
+        void PickTrack(SoundRip.Job job, int i)
+        {
+            if (pend != job || i < 0 || i >= job.Tracks.Count) return;
+            job.Use(i); float ms = job.Wave.Ms;
+            if (pendB > ms) { float len = pendB - pendA; pendB = ms; pendA = Mathf.Max(0, ms - len); } // 이 트랙이 더 짧으면
+            PlayPend();
+        }
+
         bool SmallBtn(Rect r, string text, bool main = false)
         {
             bool h = Ui.Hover(r);
@@ -83,6 +92,14 @@ namespace DMNoteKeyViewer
         void DrawPend(Event e, Dictionary<string, object> el, float x, float y, float cw)
         {
             Ui.Box(Ui.R(x, y, cw, PendCard), Ui.Card, 9);
+            if (pend.Tracks.Count > 1)
+            {
+                var job = pend; var opts = new List<KeyValuePair<string, string>>();
+                for (int i = 0; i < job.Tracks.Count; i++)
+                    opts.Add(new KeyValuePair<string, string>(i == 0 ? Loc.T("전부 합치기") : Loc.F(job.Tracks[i].Silent ? "트랙 {0} (소리 없음)" : "트랙 {0}", i), i.ToString()));
+                DrawRow(new Row { Kind = RK.Dropdown, Label = "소리 트랙", Options = opts, GetS = () => job.Picked.ToString(), SetS = v => PickTrack(job, int.Parse(v)) }, x, y + 4, cw, el);
+                y += RowPlain;
+            }
             float wy = y + 8, iy = wy + WaveH;
             WaveArea(e, el, pend.Wave, 1, pendA, pendB, PartMax * 1000, "*", x, wy, cw);
             float a = cutDrag != 0 ? cutA : pendA, b = cutDrag != 0 ? cutB : pendB;

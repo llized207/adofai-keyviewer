@@ -147,7 +147,7 @@ namespace DMNoteKeyViewer
             if (Ui.Click(bClr) && !string.IsNullOrEmpty(cur)) { SetSound(el, null); Changed(); }
 
             float ly = y + 10 + 3 * 32 + 8 + 10;
-            if (pend != null) { DrawPend(e, el, x + 10, ly, cw); ly += PendCard + 10; }
+            if (pend != null) { float ph = PendCard; DrawPend(e, el, x + 10, ly, cw); ly += ph + 10; } // (누르면 pend가 사라져요)
             else if (!string.IsNullOrEmpty(cur)) { DrawWave(e, el, cur, x + 10, ly, cw); ly += WaveCard + 10; }
             var list = PresetSounds();
             if (list.Count == 0) return;

@@ -905,6 +905,11 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       var sgF=new SoundGather(); sgF.Format(6,48000,32,true); var sgX=new byte[24]; Buffer.BlockCopy(new[]{.5f,0f,0f,1f,0f,.5f},0,sgX,0,24); sgF.Add(sgX,24,10); Eq("gather 5.1", sgF.Channels+" "+(sgF.Data[0]/32768f).ToString("0.00")+" "+(sgF.Data[1]/32768f).ToString("0.00"), "2 0.30 0.21");
       int sgH,sgR; var sgW=WavFile.Read(WavFile.Write(new short[]{100,-100,200,-200,300,-300},2,44100,1,2),out sgH,out sgR); Eq("wav", sgH+" "+sgR+" "+sgW.Length+" "+Math.Round(sgW[0]*32768)+" "+Math.Round(sgW[3]*32768), "2 44100 4 200 -300"); OkN("wav broken", WavFile.Read(new byte[20],out sgH,out sgR)==null);
     }
+    { // 소리 트랙 섞기
+      var tmA=new SoundGather(); tmA.Format(2,8000,16,false); tmA.Silence(1,100); tmA.Add(new byte[]{232,3,24,252,232,3,24,252},8,100); // 0, ±1000, ±1000
+      var tmB=new SoundGather(); tmB.Format(1,4000,16,false); tmB.Add(new byte[]{100,0,200,0},4,100);
+      var tmM=SoundGather.Mix(new List<SoundGather>{tmA,tmB}); string tmS=tmM.Rate+" "+tmM.Channels+" "+tmM.Frames+":"; for(int tmi=0;tmi<tmM.Frames*2;tmi++) tmS+=" "+tmM.Data[tmi]; Eq("track mix", tmS, "8000 2 4: 100 100 1150 -850 1200 -800 200 200"); OkN("track peak", tmA.Peak()==1000 && tmA.Frames==3);
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

@@ -1,6 +1,7 @@
 // ADOFAI KeyViewer (얼불춤 UMM 모드) - Copyright (C) 2026 라이즈 llized
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
+using System.Collections.Generic;
 using System.Text;
 
 namespace DMNoteKeyViewer.Core
@@ -108,6 +109,43 @@ namespace DMNoteKeyViewer.Core
                 Data[o++] = To16((l + m) * 0.6f); Data[o++] = To16((r + m) * 0.6f);
             }
             Frames += n;
+        }
+
+        /// <summary>늦게 시작하는 트랙 앞을 채워요 (다른 트랙과 시간이 맞게).</summary>
+        public void Silence(int frames, int maxFrames)
+        {
+            frames = Math.Min(frames, maxFrames - Frames); if (frames <= 0) return;
+            if ((Frames + frames) * Channels > Data.Length) Array.Resize(ref Data, (Frames + frames) * Channels + (1 << 16));
+            Frames += frames; // 새 칸은 0
+        }
+
+        /// <summary>가장 큰 소리 (0~32768).</summary>
+        public int Peak() { int m = 0; for (int i = 0, n = Frames * Channels; i < n; i++) { int v = Data[i]; if (v < 0) v = -v; if (v > m) m = v; } return m; }
+
+        /// <summary>여러 트랙을 하나로 섞어요. 주파수나 채널이 달라도 돼요 (가장 높은 쪽에 맞춰요).</summary>
+        public static SoundGather Mix(IList<SoundGather> all)
+        {
+            var o = new SoundGather();
+            foreach (var g in all) { o.Rate = Math.Max(o.Rate, g.Rate); o.Channels = Math.Max(o.Channels, g.Channels); }
+            foreach (var g in all) o.Frames = Math.Max(o.Frames, (int)Math.Min(int.MaxValue / 4, (long)g.Frames * o.Rate / g.Rate));
+            o.Data = new short[o.Frames * o.Channels];
+            const int Block = 4096; var sum = new float[Block * o.Channels];
+            for (int at = 0; at < o.Frames; at += Block)
+            {
+                int n = Math.Min(Block, o.Frames - at); Array.Clear(sum, 0, sum.Length);
+                foreach (var g in all)
+                {
+                    double step = g.Rate / (double)o.Rate;
+                    for (int f = 0; f < n; f++)
+                    {
+                        double p = (at + f) * step; int i = (int)p; if (i >= g.Frames) break;
+                        float t = (float)(p - i); int j = Math.Min(i + 1, g.Frames - 1);
+                        for (int c = 0; c < o.Channels; c++) { int k = c < g.Channels ? c : 0; sum[f * o.Channels + c] += g.Data[i * g.Channels + k] * (1 - t) + g.Data[j * g.Channels + k] * t; }
+                    }
+                }
+                for (int i = 0, k = at * o.Channels; i < n * o.Channels; i++, k++) o.Data[k] = To16(SoundCut.Limit(sum[i] / 32768f));
+            }
+            return o;
         }
 
         float At(byte[] d, int o) { return WavFile.One(d, o, bits, real); }
