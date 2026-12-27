@@ -18,7 +18,7 @@ namespace DMNoteKeyViewer
         public static void Sync(bool loading)
         {
             if (Instance == null) return;
-            bool on = Updater.WantPrompt && !loading && !Main.Settings.RecordMode && (!GameState.IsPlaying() || !GameState.Known); // 플레이 중인지 알 수 없는 버전이면 그냥 띄워요
+            bool on = Updater.Restarting || Updater.WantPrompt && !loading && !Main.Settings.RecordMode && (!GameState.IsPlaying() || !GameState.Known); // 플레이 중인지 알 수 없는 버전이면 그냥 띄워요
             if (Instance.enabled == on) return;
             Instance.enabled = on;
             InputBlock.SetDialog(on);
@@ -27,7 +27,8 @@ namespace DMNoteKeyViewer
         void OnGUI()
         {
             GUI.depth = -11000; // 편집 창·모드 창·불러오는 화면보다 앞
-            if (!Updater.WantPrompt) return;
+            bool busy = Updater.Restarting;
+            if (!busy && !Updater.WantPrompt) return;
             var e = Event.current;
             float saveK = Ui.K; bool saveB = Ui.Blocked;
             float K = Ui.K = Mathf.Max(0.75f, Screen.height / 1080f); Ui.Blocked = false;
@@ -39,7 +40,12 @@ namespace DMNoteKeyViewer
                 Ui.Box(c, Ui.Hex("#1c1c1f"), 14, Ui.Hex("#323236"), 1);
                 string err = Updater.RestartError;
                 float x = c.x + 26 * K, tw = w - 52 * K;
-                if (err == null)
+                if (busy)
+                {
+                    Ui.TextFit(new Rect(x, c.y + 56 * K, tw, 28 * K), "재시작하는 중이에요", 20, Color.white, TextAnchor.MiddleCenter, true);
+                    Ui.TextFit(new Rect(x, c.y + 94 * K, tw, 24 * K), "화면이 멈춰 보여도 기다려 주세요. 곧 저절로 다시 켜져요", 13, Ui.Value, TextAnchor.MiddleCenter);
+                }
+                else if (err == null)
                 {
                     Ui.TextFit(new Rect(x, c.y + 26 * K, tw, 28 * K), "최신 업데이트가 있습니다", 20, Color.white, TextAnchor.MiddleCenter, true);
                     Ui.TextFit(new Rect(x, c.y + 60 * K, tw, 24 * K), "재시작하시겠습니까?", 15, Ui.Value, TextAnchor.MiddleCenter);
@@ -47,7 +53,8 @@ namespace DMNoteKeyViewer
                 }
                 else Ui.TextFit(new Rect(x, c.y + 44 * K, tw, 40 * K), err, 14, Ui.Value, TextAnchor.MiddleCenter);
                 float by = c.yMax - 60 * K, bh = 38 * K, gap = 10 * K, bw = (tw - gap) / 2;
-                if (err != null) { if (Button(new Rect(c.center.x - bw / 2, by, bw, bh), "확인", true)) Updater.Later(); }
+                if (busy) { }
+                else if (err != null) { if (Button(new Rect(c.center.x - bw / 2, by, bw, bh), "확인", true)) Updater.Later(); }
                 else if (Button(new Rect(x, by, bw, bh), "나중에", false)) Updater.Later();
                 else if (Button(new Rect(x + bw + gap, by, bw, bh), "재시작", true)) Updater.Restart();
             }

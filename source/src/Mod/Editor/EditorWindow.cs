@@ -134,7 +134,10 @@ namespace DMNoteKeyViewer
         }
 
         /// <summary>게임을 끄거나 다시 켜거나 모드를 끌 때: 고치던 걸 지금 바로 저장해요.</summary>
-        public static void SaveNow()
+        public static void SaveNow() { SaveNow(false); }
+
+        /// <summary>later: 파일 쓰기는 뒤에서 (끝났는지는 Overlay.Writing).</summary>
+        public static void SaveNow(bool later)
         {
             var w = Instance;
             if (w == null || w.ov == null) return;
@@ -142,6 +145,7 @@ namespace DMNoteKeyViewer
             {
                 if (IsOpen) { if (w.paint != null && w.paint.Dirty) w.SavePaint(); w.CommitEditIfAny(); }
                 string err;
+                if (w.ov.HasUnsavedEdits && later) { w.ov.SavePresetLater(x => { if (x != null) Main.Log("끌 때 저장하지 못했어요: " + x); }); return; }
                 if (w.ov.HasUnsavedEdits && !w.ov.SavePreset(out err)) Main.Log("끌 때 저장하지 못했어요: " + err);
             }
             catch (Exception e) { Main.Log("끌 때 저장하지 못했어요: " + e.Message); }

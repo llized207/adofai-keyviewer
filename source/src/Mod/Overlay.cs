@@ -252,6 +252,10 @@ namespace DMNoteKeyViewer
 
         static readonly object counterFileGate = new object();
 
+        static int countWrites;
+        /// <summary>뒤에서 디스크에 쓰는 중인 게 있는지 (키뷰어 파일·누른 횟수).</summary>
+        public bool Writing { get { return saving != null || Volatile.Read(ref countWrites) > 0; } }
+
         void SaveCounts(bool force)
         {
             bool d1 = scene != null && (scene.Stats.Dirty || force), d2 = scene2 != null && (scene2.Stats.Dirty || force);
@@ -267,6 +271,7 @@ namespace DMNoteKeyViewer
             }
             string text = Json.Write(counterStore), path = CounterPath;
             // 파일 쓰기는 따로 (게임 화면이 잠깐 멈추지 않게)
+            Interlocked.Increment(ref countWrites);
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 lock (counterFileGate)
@@ -279,6 +284,7 @@ namespace DMNoteKeyViewer
                         File.Move(tmp, path);
                     }
                     catch (Exception e) { Main.Log("counters.json 저장 실패: " + e.Message); }
+                    finally { Interlocked.Decrement(ref countWrites); }
                 }
             });
         }

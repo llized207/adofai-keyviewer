@@ -340,7 +340,7 @@ namespace DMNoteKeyViewer
         }
 
         // ── 재시작 ──
-        static bool HasUnsavedLevel()
+        internal static bool HasUnsavedLevel()
         {
             try
             {
@@ -365,120 +365,21 @@ namespace DMNoteKeyViewer
             return false;
         }
 
-        static bool restarting, later;
+        static bool later;
+        /// <summary>재시작하는 중 (Restarter가 한 단계씩 해요).</summary>
+        public static bool Restarting { get { return Restarter.Running; } }
 
         /// <summary>가운데 재시작 창을 띄울지 (다 받았고, 아직 답하지 않음).</summary>
-        public static bool WantPrompt { get { return state == State.Ready && !later && !restarting; } }
+        public static bool WantPrompt { get { return state == State.Ready && !later && !Restarting; } }
         /// <summary>자동으로 다시 켜지 못했을 때 할 말.</summary>
         public static string RestartError;
         public static void Later() { later = true; RestartError = null; }
 
-        /// <summary>재시작 도우미. 큰따옴표를 쓰면 안 돼요 (명령줄에 큰따옴표로 감싸 넘겨요).</summary>
-        const string RestartScript =
-            "$ErrorActionPreference = 'SilentlyContinue'; " +
-            "$id = [int]$env:ADKV_PID; $exe = $env:ADKV_EXE; $a = $env:ADKV_ARGS; $log = $env:ADKV_LOG; $umm = $env:ADKV_UMM; " +
-            "Get-ChildItem Env: | Where-Object { $_.Name -like 'DOORSTOP*' -or $_.Name -like 'ADKV_*' } | ForEach-Object { Remove-Item ('Env:' + $_.Name) }; " +
-            "function Say($t) { Add-Content -LiteralPath $log -Encoding UTF8 -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $t) }; " +
-            "Set-Content -LiteralPath $log -Encoding UTF8 -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' restart'); " +
-            "$p = Get-Process -Id $id; " +
-            "if ($p) { if (-not $p.WaitForExit(20000)) { Say 'force stop'; Stop-Process -Id $id -Force; $p.WaitForExit(5000) | Out-Null } }; " +
-            "Start-Sleep -Milliseconds 1000; $from = Get-Date; $ok = $false; " +
-            "if ($exe) { " +
-                "$name = [IO.Path]::GetFileNameWithoutExtension($exe); $ok = [bool](Get-Process -Name $name); " +
-                "if ($ok) { Say 'already running' } else { " +
-                "$o = @{ FilePath = $exe; WorkingDirectory = (Split-Path -Parent $exe) }; if ($a) { $o.ArgumentList = $a }; " +
-                "Start-Process @o; " +
-                "for ($i = 0; $i -lt 8; $i++) { Start-Sleep -Seconds 1; $ok = [bool](Get-Process -Name $name) }; " +
-                "Say ('direct start: ' + $ok + ', steam id: ' + [bool]$env:SteamAppId) } }; " +
-            "if (-not $ok) { Say 'start with Steam'; Start-Process 'steam://rungameid/977950' }; " +
-            "for ($i = 0; $i -lt 60; $i++) { $f = Get-Item -LiteralPath $umm; if ($f -and $f.LastWriteTime -gt $from) { break }; Start-Sleep -Seconds 1 }; " +
-            "Say ('UMM started: ' + ($i -lt 60))";
-
-        /// <summary>게임을 켤 때 받은 실행 옵션 (Steam 시작 옵션)을 그대로 다시 넘겨요.</summary>
-        static string LaunchArgs()
-        {
-            var sb = new System.Text.StringBuilder();
-            var args = Environment.GetCommandLineArgs();
-            for (int i = 1; i < args.Length; i++)
-            {
-                if (args[i].IndexOf('"') >= 0) continue;
-                if (sb.Length > 0) sb.Append(' ');
-                bool q = args[i].Length == 0 || args[i].IndexOf(' ') >= 0;
-                sb.Append(q ? "\"" + args[i].TrimEnd('\\') + "\"" : args[i]);
-            }
-            return sb.ToString();
-        }
-
-        /// <summary>
-        /// 게임 재시작. 저장 안 한 레벨이 있어도 강제로 (게임이 종료를 막으면 프로세스를 끝내요).
-        /// 도우미 PowerShell: 게임이 꺼지길 기다렸다가 (20초 넘게 안 꺼지면 강제 종료) 다시 켜기.
-        /// 기다리는 시간이 짧으면 안 돼요: 꺼지는 동안 UMM이 모든 모드의 설정을 저장하는데, 그 도중에 끊으면 설정 파일이 깨져요.
-        ///
-        /// UMM을 켜 주는 doorstop은 DOORSTOP_INITIALIZED 환경 변수가 이미 있으면 아무것도 안 해요 (UMM과 모든 모드가 안 켜져요).
-        /// 이 값은 자식 프로세스로 이어져서 지우고 띄워요. Steam이 이 값을 물려받은 채 떠 있으면 Steam으로 켠 게임도 똑같아지니,
-        /// Steam을 거치지 않고 게임 exe를 바로 켜요 (Steam이 준 SteamAppId 등은 그대로 이어져요). 안 켜지면 Steam으로.
-        /// </summary>
+        /// <summary>게임 재시작. 바로 돌아와요 (저장·도우미·종료는 다음 프레임부터).</summary>
         public static void Restart()
         {
-            // 여러 번 눌러도 도우미는 하나만 (둘이면 게임이 동시에 두 개 켜져서, 한쪽은 모드 파일을 반쯤 복사된 채로 읽어요)
-            if (restarting) return;
-            restarting = true;
-            EditorWindow.SaveNow(); // 고치던 게 있으면 저장부터 (다시 켜기 도우미가 기다리는 시간에 안 걸리게)
-            if (Overlay.Instance != null) Overlay.Instance.FlushCounts();
-            if (Plat.Mac)
-            {
-                try { MacShell.Restart(Process.GetCurrentProcess().Id, Path.Combine(Main.Mod.Path, "restart.log")); }
-                catch (Exception e)
-                {
-                    Main.Log("Restart helper failed: " + e.Message);
-                    restarting = false;
-                    message = RestartError = Loc.T("자동으로 다시 켤 수 없어요. 게임을 직접 껐다 켜 주세요");
-                    return;
-                }
-                Quit();
-                return;
-            }
-            try
-            {
-                var me = Process.GetCurrentProcess();
-                string exe = "";
-                try { exe = me.MainModule.FileName; } catch (Exception) { }
-                if (!File.Exists(exe)) try { exe = Environment.GetEnvironmentVariable("DOORSTOP_PROCESS_PATH") ?? ""; } catch (Exception) { }
-                if (!File.Exists(exe)) exe = "";
-                var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -WindowStyle Hidden -Command \"" + RestartScript + "\"")
-                { UseShellExecute = false, CreateNoWindow = true };
-                var drop = new List<string>();
-                foreach (System.Collections.DictionaryEntry kv in psi.EnvironmentVariables)
-                    if (((string)kv.Key).StartsWith("DOORSTOP", StringComparison.OrdinalIgnoreCase)) drop.Add((string)kv.Key);
-                foreach (var k in drop) psi.EnvironmentVariables.Remove(k);
-                // 경로에 따옴표·한글이 있어도 되게 명령 글이 아니라 환경 변수로 넘겨요
-                psi.EnvironmentVariables["ADKV_PID"] = me.Id.ToString();
-                psi.EnvironmentVariables["ADKV_EXE"] = exe;
-                psi.EnvironmentVariables["ADKV_ARGS"] = LaunchArgs();
-                psi.EnvironmentVariables["ADKV_LOG"] = Path.Combine(Main.Mod.Path, "restart.log");
-                psi.EnvironmentVariables["ADKV_UMM"] = Path.Combine(Application.dataPath, "Managed/UnityModManager/Log.txt");
-                Process.Start(psi);
-            }
-            catch (Exception e)
-            {
-                // 다시 켜 줄 도우미가 없으면 끄지 않아요
-                Main.Log("Restart helper failed: " + e.Message);
-                restarting = false;
-                message = RestartError = Loc.T("자동으로 다시 켤 수 없어요. 게임을 직접 껐다 켜 주세요");
-                return;
-            }
-            Quit();
-        }
-
-        static void Quit()
-        {
-            Main.SaveSettings();
-            if (HasUnsavedLevel())
-            {
-                // 게임이 "저장 안 한 레벨" 때문에 종료를 막으니 바로 끝내요
-                try { Process.GetCurrentProcess().Kill(); } catch (Exception) { }
-            }
-            Application.Quit();
+            RestartError = null;
+            Restarter.Go(() => { later = false; message = RestartError = Loc.T("자동으로 다시 켤 수 없어요. 게임을 직접 껐다 켜 주세요"); });
         }
 
         // ── 화면 알림 (새 버전이 있거나 받는 중이면 오른쪽 위에 잠깐. 다 받으면 가운데 창: UpdatePrompt) ──
@@ -487,7 +388,7 @@ namespace DMNoteKeyViewer
 
         public static void DrawToast()
         {
-            if (restarting) return;
+            if (Restarting) return;
             bool avail = state == State.Available || state == State.Downloading;
             if (!avail) { toastUntil = -1; return; }
             if (toastUntil < 0) toastUntil = InputHook.Now + 15.0;

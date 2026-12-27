@@ -1041,6 +1041,8 @@ namespace DMNoteKeyViewer.Core
             new[] { "바깥으로", "Outward", "向外", "外側へ" },
             new[] { "이 외곽선", "This outline", "此描边", "この縁取り" },
             new[] { "정하기", "Set", "设置", "設定" },
+            new[] { "재시작하는 중이에요", "Restarting", "正在重启", "再起動しています" },
+            new[] { "화면이 멈춰 보여도 기다려 주세요. 곧 저절로 다시 켜져요", "It may look frozen. The game will reopen by itself", "画面可能会短暂停住，请稍候，游戏会自动重新打开", "画面が止まって見えてもお待ちください。自動で開き直します" },
         };
     }
 }
