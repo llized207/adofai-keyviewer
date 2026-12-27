@@ -163,8 +163,9 @@ namespace DMNoteKeyViewer
             "{\"dx\":140,\"dy\":0,\"width\":60,\"height\":60},{\"dx\":210,\"dy\":0,\"width\":60,\"height\":60}]}}";
 
         /// <summary>파일을 고르면 바로 적용.</summary>
-        public void SelectPreset(string presetFile)
+        public void SelectPreset(string presetFile, bool withCounts = false)
         {
+            takeCounts = withCounts;
             // 불러오는 화면 (취소하면 이 값으로 돌아가요)
             if (!LoadingUi) { prevPresetFile = settings.PresetFile; prevTab = settings.TabId; }
             LoadingUi = true;
@@ -269,6 +270,54 @@ namespace DMNoteKeyViewer
                 counterStore[sc.Layout.TabId] = tab;
                 sc.Stats.Dirty = false;
             }
+            WriteCounters();
+        }
+
+        /// <summary>내보낼 프리셋에 누른 횟수를 담은 사본.</summary>
+        public Dictionary<string, object> WithCounts(Dictionary<string, object> root)
+        {
+            SaveCounts(false); LoadCounterStore();
+            return CountShare.With(root, counterStore);
+        }
+
+        bool takeCounts; // [전체 불러오기]로 직접 고른 파일
+
+        /// <summary>파일에 담긴 누른 횟수를 받아요. 직접 불러온 파일이 아니면 (게임을 켤 때 등) 이 컴퓨터에 기록이 없는 탭만. 받은 뒤엔 프리셋에서 빼요.</summary>
+        void TakeCounts(Preset p)
+        {
+            bool asked = takeCounts; takeCounts = false;
+            if (p == null || !p.Root.ContainsKey(CountShare.Key)) return;
+            LoadCounterStore();
+            try
+            {
+                if (CountShare.Take(p.Root, counterStore, !asked)) { BackupCounters(); WriteCounters(); Main.Log("파일에 담긴 누른 횟수를 불러왔어요"); }
+            }
+            catch (Exception e) { Main.Log("누른 횟수를 불러오지 못했어요: " + e.Message); }
+            p.Root.Remove(CountShare.Key);
+        }
+
+        /// <summary>불러오기 전 횟수를 한 벌 남겨 둬요 (counters.json.bak).</summary>
+        void BackupCounters() { lock (counterFileGate) try { if (File.Exists(CounterPath)) File.Copy(CounterPath, CounterPath + ".bak", true); } catch (Exception) { } }
+
+        /// <summary>지금 탭에 다른 파일의 횟수를 합쳐요. 바뀌었으면 (전, 후).</summary>
+        public KeyValuePair<Dictionary<string, int>, Dictionary<string, int>>? MergeCounts(Dictionary<string, object> from)
+        {
+            if (scene == null || from == null) return null;
+            var before = new Dictionary<string, int>(scene.Stats.KeyCounts); var tab = new Dictionary<string, object>();
+            foreach (var kv in before) tab[kv.Key] = (double)kv.Value;
+            if (!CountShare.Merge(tab, from)) return null;
+            SaveCounts(false); BackupCounters();
+            var after = new Dictionary<string, int>(); foreach (var kv in tab) after[kv.Key] = (int)(double)kv.Value;
+            SetCounts(after);
+            return new KeyValuePair<Dictionary<string, int>, Dictionary<string, int>>(before, after);
+        }
+
+        /// <summary>지금 탭의 누른 횟수 전부.</summary>
+        public Dictionary<string, int> AllCounts() { return scene != null ? new Dictionary<string, int>(scene.Stats.KeyCounts) : new Dictionary<string, int>(); }
+        public void SetCounts(Dictionary<string, int> c) { if (scene == null) return; scene.Stats.LoadCounts(c); SaveCounts(true); }
+
+        void WriteCounters()
+        {
             string text = Json.Write(counterStore), path = CounterPath;
             // 파일 쓰기는 따로 (게임 화면이 잠깐 멈추지 않게)
             Interlocked.Increment(ref countWrites);
@@ -956,6 +1005,7 @@ namespace DMNoteKeyViewer
                     CenterFresh(workScene);
                     var oldKeys = scene != null ? scene.UsedKeys : null;
                     if (scene != null) scene.Dispose();
+                    TakeCounts(loadedPreset);
                     PushCountsToScene(workScene);
                     scene = workScene;
                     workScene = null;
@@ -1034,6 +1084,7 @@ namespace DMNoteKeyViewer
         /// <summary>불러오기 취소: 하던 일을 버리고 전 프리셋으로 돌아가요.</summary>
         public void CancelLoading()
         {
+            takeCounts = false;
             if (!LoadingUi) return;
             ++generation;
             AbandonWork();

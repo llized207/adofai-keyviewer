@@ -91,7 +91,7 @@ Ctrl+F10 → [프리셋] → [편집 열기]로 DM Note의 편집 화면을 참�
 - 짚톡: 마이크에 말하는 동안 다른 이미지로 바뀌는 이미지 (말 안 할 때·말할 때 이미지, 튀어 오르기, 감도 조절, 키보드 소리 등을 걸러 내는 잡음 제거. 윈도우만)
 - 외곽선 추가: 키·KPS 칸·이미지·캠의 원래 외곽선 위에 외곽선을 8개까지 겹치기 (색·그라데이션·두께·바깥으로 나가는 정도를 따로)
 - KPS·AVG·MAX·Total 칸: 이름·숫자 배치(안쪽/바깥), 숫자 색, 숫자 튀는 효과. 누른 횟수는 탭마다 저장
-- 키 카운터 표시, 키마다 누른 횟수 직접 정하기 (편집 창의 카운터 탭)
+- 키 카운터 표시, 키마다 누른 횟수 직접 정하기 (편집 창의 카운터 탭), 내보내고 불러올 때 누른 횟수도 같이
 - 판정 색: 플레이할 때 눌린 키 색이 얼불춤 판정에 따라 바뀌어요 (편집 창에서 키마다 켜기, 불투명도 조절). 초정확은 하얀색으로 따로 보여주고, 끌 수 있어요
 - 언어: 한국어 · English · 中文 · 日本語 (설정 화면의 Language 버튼)
 - 입력: 게임 창 포커스와 상관없이 읽어요 (넘패드·한/영·한자·마우스 버튼 포함. 맥은 권한을 켰을 때)
@@ -215,7 +215,7 @@ You can also open it with Ctrl+F10 → [Preset] → [Open editor]. It runs insid
 - Talk image: an image that switches to another one while you speak into your microphone (separate images for speaking and not speaking, a jump effect, mic sensitivity, and noise removal that filters out keyboard and other background sounds; Windows only)
 - Extra outlines: stack up to 8 outlines on top of the original one on keys, stat boxes, images and cams, each with its own color or gradient, thickness and outward offset
 - KPS, AVG, MAX and Total boxes: label and number layout (inside/outside), number color, number bounce effect. Press counts are saved per tab
-- Counters on keys, with a press count you can set by hand for each key (Counter tab in the editor)
+- Counters on keys, with a press count you can set by hand for each key (Counter tab in the editor); exported files carry the press counts too
 - Judgement colors: while playing, pressed keys change color by the game's judgement (turn on per key in the editor, with adjustable opacity). X-Perfect shows in white, and you can turn that off
 - Languages: 한국어 · English · 中文 · 日本語
 - Input: read whether or not the game window has focus (including the numpad, Korean/English and Hanja keys, and mouse buttons; on a Mac, once you allow it)

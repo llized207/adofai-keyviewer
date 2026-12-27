@@ -39,6 +39,7 @@ namespace DMNoteKeyViewer
         public bool Experimental = false;  // 실험적 기능 (지금은 버츄얼). 켜야 쓸 수 있어요
         // 버츄얼 얼굴 추적·마이크: 사람마다 다른 장치라 프리셋이 아니라 이 컴퓨터에만 저장해요
         public bool PuppetCam, PuppetMic; public string PuppetCamDev = "", PuppetMicDev = ""; public string SoundDevice = ""; // 키 소리를 낼 장치 (비어 있으면 윈도우 기본)
+        public bool ExportCounts = true; // 내보낼 때 누른 횟수도 담기
         public bool FastSound = true; // 키 소리를 게임을 안 거치고 바로 (지연 줄이기)
         public float PuppetMicGain = 100f;
         public bool PuppetMicClean = true; // 마이크 잡음 제거 (키보드 소리 등은 빼고 사람 목소리만)

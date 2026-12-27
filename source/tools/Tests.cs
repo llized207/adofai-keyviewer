@@ -936,6 +936,14 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       OkN("trigger held", ktZ.Input(new[]{"B"},true,48000,ktplay) && ktq==0); ktZ.Input(new[]{"A"},false,48000,ktplay); OkN("trigger rate", !ktZ.Input(new[]{"A"},true,44100,ktplay) && ktq==0); ktZ.Set(null,0); OkN("trigger off", !ktZ.Input(new[]{"A"},false,48000,ktplay));
       var ktD=new float[4800*2]; for(int kti=960;kti<4800;kti++) ktD[kti*2]=.5f; ktD[100]=.005f; Eq("lead", SoundCut.Lead(ktD,2,48000)+" "+SoundCut.Lead(new float[100],1,48000)+" "+KeyMixer.Convert(ktD,2,48000,48000,936).Length, "936 0 7728");
     }
+    { // 누른 횟수 내보내고 불러오기
+      var csR=(Dictionary<string,object>)Json.Parse("{\"keys\":{\"4key\":[\"D\"],\"t2\":[\"A\"],\"t3\":[]},\"x\":1}"); var csS=(Dictionary<string,object>)Json.Parse("{\"4key\":{\"D\":120,\"F\":0,\"Q\":\"나쁨\",\"K\":-3},\"t2\":{},\"other\":{\"Z\":9}}");
+      var csO=CountShare.With(csR,csS); Eq("counts with", Json.Write(csO), "{\"keys\":{\"4key\":[\"D\"],\"t2\":[\"A\"],\"t3\":[]},\"x\":1,\"keyCounters\":{\"4key\":{\"D\":120}}}"); OkN("counts copy", !csR.ContainsKey("keyCounters") && !CountShare.With(csO,null).ContainsKey("keyCounters"));
+      var csF=(Dictionary<string,object>)Json.Parse("{\"keyCounters\":{\"4key\":{\"D\":100,\"F\":50,\"G\":1e30},\"new\":{\"A\":7},\"bad\":3}}"); var csT=(Dictionary<string,object>)Json.Parse("{\"4key\":{\"D\":120}}");
+      OkN("counts only new", CountShare.Take(csF,csT,true)); Eq("counts only new v", Json.Write(csT), "{\"4key\":{\"D\":120},\"new\":{\"A\":7}}"); OkN("counts take", CountShare.Take(csF,csT,false)); Eq("counts take v", Json.Write(csT), "{\"4key\":{\"D\":120,\"F\":50,\"G\":99999999},\"new\":{\"A\":7}}"); OkN("counts same", !CountShare.Take(csF,csT,false) && !CountShare.Take(csR,csT,false));
+      var csB=new Dictionary<string,int>{{"D",120}}; var csA=new Dictionary<string,int>{{"D",120},{"F",50}}; var csN=new Dictionary<string,int>{{"D",123},{"F",52},{"H",4}}; Func<Dictionary<string,int>,string> csW=csd=>{ var csl=new List<string>(); foreach(var cskv in csd) csl.Add(cskv.Key+cskv.Value); csl.Sort(); return string.Join(" ",csl); };
+      var csU=CountShare.Shift(csA,csB,csN); Eq("counts undo", csW(csU), "D123 F2 H4"); Eq("counts redo", csW(CountShare.Shift(csB,csA,csU)), "D123 F52 H4");
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

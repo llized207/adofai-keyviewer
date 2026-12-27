@@ -143,6 +143,7 @@ namespace DMNoteKeyViewer.Core
             new[] { "소리 장치", "Sound device", "声音设备", "サウンドデバイス" },
             new[] { "윈도우 기본 장치", "Windows default device", "Windows 默认设备", "Windowsの既定のデバイス" },
             new[] { "연결 안 된 장치", "Disconnected device", "未连接的设备", "未接続のデバイス" },
+            new[] { "누른 횟수도 담기", "Include press counts", "包含按键次数", "押した回数も含める" },
             new[] { "소리 트랙", "Audio track", "音轨", "音声トラック" },
             new[] { "전부 합치기", "Mix all", "全部混合", "すべてミックス" },
             new[] { "트랙 {0}", "Track {0}", "音轨 {0}", "トラック {0}" },

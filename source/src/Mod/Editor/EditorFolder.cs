@@ -51,7 +51,7 @@ namespace DMNoteKeyViewer
             Rect subR = default(Rect);
             if (folderSub >= 0)
             {
-                float sh = 6 + FolderItems[folderSub].Length * FolderRowH + 6;
+                float sh = 6 + (FolderItems[folderSub].Length + (folderSub == 1 ? 1 : 0)) * FolderRowH + 6;
                 subR = new Rect(main.x - FolderSubW * K - 6 * K, Mathf.Min(main.y + folderSub * FolderRowH * K, main.yMax - sh * K), FolderSubW * K, sh * K);
             }
             popRect = folderSub >= 0 ? Rect.MinMaxRect(subR.x, Mathf.Min(main.y, subR.y), main.xMax, Mathf.Max(main.yMax, subR.yMax)) : main;
@@ -73,6 +73,13 @@ namespace DMNoteKeyViewer
             Ui.Box(subR, Ui.Popup, 10, Ui.PopupBorder, 1);
             float sx = (subR.x - wx) / K, sy = (subR.y - wy) / K;
             var items = FolderItems[folderSub];
+            if (folderSub == 1)
+            {
+                float ty = sy + 6 + items.Length * FolderRowH; var tr = Ui.R(sx + 5, ty, FolderSubW - 10, FolderRowH - 2);
+                if (Ui.Hover(tr)) Ui.Box(tr, Ui.Hex("#343437"), 6);
+                DrawRow(new Row { Kind = RK.Toggle, Label = "누른 횟수도 담기", GetB = () => settings.ExportCounts, SetB = v => { settings.ExportCounts = v; Main.SaveSettings(); } }, sx + 4, ty, FolderSubW - 8, null);
+                if (Ui.Click(tr)) { settings.ExportCounts = !settings.ExportCounts; Main.SaveSettings(); } // 줄 아무 데나
+            }
             for (int i = 0; i < items.Length; i++)
             {
                 var r = Ui.R(sx + 5, sy + 6 + i * FolderRowH, FolderSubW - 10, FolderRowH - 2);
@@ -101,7 +108,7 @@ namespace DMNoteKeyViewer
                         string bad; CommitEditIfAny();
                         if (ov.HasUnsavedEdits && !ov.SavePreset(out bad)) { Toast(Loc.F("저장하지 못했어요: {0}", bad)); return; }
                         ov.LoadError = null;
-                        ov.SelectPreset(path);
+                        ov.SelectPreset(path, true);
                         selKind = -1; sel.Clear(); viewInit = false;
                         string newer = null;
                         try
@@ -158,6 +165,8 @@ namespace DMNoteKeyViewer
             catch (Exception) { return false; }
         }
 
+        static Dictionary<string, object> WithoutCounts(Dictionary<string, object> root) { return CountShare.With(root, null); }
+
         void WriteAsync(string path, Dictionary<string, object> root, string what)
         {
             // 지금 열린 프리셋 파일 위에 덮어쓰면 (특히 탭 하나만) 나머지 탭이 다 사라져요
@@ -169,6 +178,7 @@ namespace DMNoteKeyViewer
             {
                 Preset.MarkCurrent(root, Tab);
                 CursorTree.Export(root);
+                root = settings.ExportCounts ? ov.WithCounts(root) : WithoutCounts(root);
                 if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) text = Json.Write(Preset.ForSave(root));
                 else pack = PresetFile.Pack(root);
             } // 글로 바꾸는 건 지금 (편집과 겹치지 않게)
@@ -299,6 +309,8 @@ namespace DMNoteKeyViewer
             if (!ok) from = sp.DefaultTabId();
             if (from == null) { Toast("불러올 키가 있는 탭이 없어요"); return; }
 
+            if (undoPending) CommitUndo();
+            var undoAt = undoBase; string tabAt = Tab; // 되돌리면 횟수도 같이 돌아가게
             var root = ov.CurrentPreset.Root;
             var part = new Dictionary<string, object>();
             foreach (var m in TabMaps)
@@ -322,6 +334,8 @@ namespace DMNoteKeyViewer
             selKind = -1; sel.Clear(); ForgetView();
             CenterAll();
             Changed(false);
+            var got = ov.MergeCounts(J.Obj(J.Obj(src, CountShare.Key), from));
+            if (got.HasValue && undoAt != null) { if (countUndo.Count >= 20) countUndo.RemoveAt(0); countUndo.Add(new CountUndo { At = undoAt, Tab = tabAt, Before = got.Value.Key, After = got.Value.Value }); }
             Toast(Loc.F("현재 탭에 불러왔어요: {0} ({1})", importName, TabNameIn(src, from)));
         }
 
@@ -346,6 +360,17 @@ namespace DMNoteKeyViewer
                     }
                 }
             }
+        }
+
+        sealed class CountUndo { public UndoState At; public string Tab; public Dictionary<string, int> Before, After; }
+        readonly List<CountUndo> countUndo = new List<CountUndo>();
+
+        /// <summary>탭 불러오기를 되돌리거나 다시 실행하면 그때 합친 횟수도. at: 불러오기 바로 전 상태.</summary>
+        void UndoCounts(UndoState at, bool redo)
+        {
+            foreach (var c in countUndo)
+                if (ReferenceEquals(c.At, at) && c.Tab == Tab)
+                    ov.SetCounts(redo ? CountShare.Shift(c.Before, c.After, ov.AllCounts()) : CountShare.Shift(c.After, c.Before, ov.AllCounts()));
         }
 
         static int Count(Dictionary<string, object> root, string key) { var l = J.Arr(root, key); return l != null ? l.Count : 0; }

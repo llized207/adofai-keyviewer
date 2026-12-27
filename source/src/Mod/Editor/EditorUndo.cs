@@ -36,7 +36,7 @@ namespace DMNoteKeyViewer
             if (!ReferenceEquals(undoRoot, p.Root))
             {
                 undoRoot = p.Root;
-                undoStack.Clear(); redoStack.Clear();
+                undoStack.Clear(); redoStack.Clear(); countUndo.Clear();
                 undoBase = null; undoBase = Snapshot();
                 undoPending = false; undoMaker = null;
                 return;
@@ -76,9 +76,11 @@ namespace DMNoteKeyViewer
             if (from.Count == 0) { Toast(redo ? "다시 실행할 것이 없어요" : "되돌릴 것이 없어요"); return; }
             var snap = from[from.Count - 1];
             from.RemoveAt(from.Count - 1);
+            var was = undoBase;
             to.Add(undoBase);
             undoBase = snap;
             Restore(snap);
+            UndoCounts(redo ? was : snap, redo);
             Toast(redo ? "다시 실행했어요" : "되돌렸어요");
         }
 
