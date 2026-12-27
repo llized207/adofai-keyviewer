@@ -839,6 +839,13 @@ static class T {
       SubNote.Clear(skA); Eq("sub cleared", (SubNote.KeyOf(skA) == null) + " " + J.Str(SubNote.Get(skA), "noteColor"), "True #0000ff"); SubNote.Set(skA, "F"); Eq("sub back", SubNote.KeyOf(skA) + " " + J.Str(SubNote.Get(skA), "noteColor"), "F #0000ff");
       SubNote.CopyFromKey(skA); Eq("sub same", J.Str(SubNote.Get(skA), "noteColor") + " " + (J.Raw(SubNote.Get(skA), "noteWidth") == null) + " " + SubNote.KeyOf(skA), "#ff0000 True F");
     }
+    { // 픽셀 찍기 칸: 절반·두 배, 전에 찍은 그림에 맞추기
+      Func<int,int,int,byte[]> pgA = (pgC,pgW,pgOff) => { var pgB = new byte[pgW*pgW*4]; for (int y=0;y<pgW;y++) for (int x=0;x<pgW;x++) { int cx=(x-pgOff+pgC*9)/pgC, cy=(y-pgOff+pgC*9)/pgC, o=(y*pgW+x)*4; if ((cx*7+cy*3)%5<2 && x>=pgOff && y>=pgOff) { pgB[o]=(byte)(cx*40); pgB[o+1]=(byte)(cy*30); pgB[o+3]=255; } else pgB[o]=(byte)x; } return pgB; };
+      var pgL = new List<string>(); int pgN = 16; for (int pgK=0;pgK<6;pgK++) { pgL.Add(""+pgN); pgN = PixelGrid.Step(pgN,-1); } for (int pgK=0;pgK<8;pgK++) { pgN = PixelGrid.Step(pgN,1); pgL.Add(""+pgN); }
+      Eq("cell steps", string.Join(" ", pgL), "16 8 4 2 1 1 2 4 8 16 32 64 64 64"); Eq("cell odd", PixelGrid.Step(5,-1) + " " + PixelGrid.Step(5,1) + " " + PixelGrid.Top(5) + " " + PixelGrid.Top(1), "5 10 80 64");
+      Eq("cell find", PixelGrid.Of(pgA(20,200,0),200,200) + " " + PixelGrid.Of(pgA(20,210,0),210,210) + " " + PixelGrid.Of(pgA(20,288,80),288,288) + " " + PixelGrid.Of(pgA(7,140,0),140,140) + " " + PixelGrid.Of(pgA(20,200,3),200,200) + " " + PixelGrid.Of(new byte[400],10,10), "20 20 20 7 1 0");
+      Eq("cell fit", PixelGrid.Fit(16,new[]{20}) + " " + PixelGrid.Fit(16,new[]{1,20}) + " " + PixelGrid.Fit(16,new[]{1,0}) + " " + PixelGrid.Fit(16,new[]{8}) + " " + PixelGrid.Fit(16,new[]{64}) + " " + PixelGrid.Fit(16,new[]{7}) + " " + PixelGrid.Fit(16,new[]{20,40,32}) + " " + PixelGrid.Fit(20,new[]{100}) + " " + PixelGrid.Fit(16,new[]{101}) + " " + PixelGrid.Fit(16,new[]{300}), "20 20 16 16 16 14 16 20 16 16");
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

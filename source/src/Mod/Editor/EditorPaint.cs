@@ -28,8 +28,7 @@ namespace DMNoteKeyViewer
         static float restoreSize = 40, restoreHard = 0.8f, blurSize = 60, blurHard = 0.5f, blurPower = 12, mosSize = 60, mosHard = 1, mosPower = 15;
         const float MaxBrush = 400;
         // 픽셀 찍기
-        const float MaxCell = 100;
-        static float pixCell = 20, pixOpacity = 1; static bool pixErase, pixGrid = true;
+        static int pixCell = PixelGrid.Start; static float pixOpacity = 1; static bool pixErase, pixGrid = true;
         // 페인트 통
         static float fillTol = 0.15f, fillOpacity = 1; static bool fillJoined = true, fillSee = true;
         static bool fxAll = true, eraseAll;   // 흐림·모자이크 / 지우개를 보이는 모든 레이어에
@@ -108,8 +107,8 @@ namespace DMNoteKeyViewer
         /// <summary>이미 있는 이미지를 열 때: 이미지 밖으로도 그릴 수 있게 둘레에 여유를 둬요 (저장하면 그린 데까지 상자가 커져요).</summary>
         void PaintRoom()
         {
-            var g = paintRegion; int m = Mathf.Clamp(Mathf.RoundToInt(Mathf.Max(g[2] - g[0], g[3] - g[1]) * 0.35f), 60, 400), cell = Mathf.Max(1, Mathf.RoundToInt(pixCell));
-            // 픽셀 찍기 칸이 어긋나지 않게 칸 크기의 배수로
+            var g = paintRegion; int m = Mathf.Clamp(Mathf.RoundToInt(Mathf.Max(g[2] - g[0], g[3] - g[1]) * 0.35f), 60, 400), cell = PixelGrid.Top(pixCell);
+            // 픽셀 찍기 칸을 키워도 어긋나지 않게 가장 큰 칸의 배수로
             Func<int, int> need = has => has >= m ? 0 : (m - has + cell - 1) / cell * cell;
             int l = need(g[0]), t = need(g[1]), r = need(paint.W - g[2]), b = need(paint.H - g[3]);
             if (l + t + r + b == 0 || paint.W + l + r > 4096 || paint.H + t + b > 4096) return;
@@ -266,6 +265,8 @@ namespace DMNoteKeyViewer
             if (pop != Pop.None) ClosePop();
             paint = d; paintEl = el; paintPose = pose; paintNat = nat; paintKey = -1;
             paintRegion = new[] { 0, 0, d.W, d.H };
+            var cells = new List<int>(); foreach (var l in d.Layers) cells.Add(PixelGrid.Of(l.Doc.Px, d.W, d.H));
+            pixCell = PixelGrid.Fit(pixCell, cells); // 전에 찍어 둔 그림이면 그 칸에 맞춰요
             layScroll = 0; layMenu = null; laySel.Clear(); layFrom = null;
             corners.Clear(); cornerOf = null; pickBack = PT.Pen;
             FontLib.SetupText(); textSel.Clear(); charSel.Clear(); charOf = null; paintFonts = false;
@@ -524,7 +525,12 @@ namespace DMNoteKeyViewer
                 if (PBtn(x + 96, y, 92, 28, "지우기", pixErase, true)) pixErase = true;
                 y += 38;
                 if (!pixErase) PaintColor(e, x, w, ref y);
-                PSlide(e, "xc", "칸 크기", x, ref y, w, ref pixCell, 1, MaxCell, true, "px");
+                Ui.Text(Ui.R(x, y, w, 18), "칸 크기", 12, Ui.Label);
+                Ui.Text(Ui.R(x, y, w, 18), pixCell + " px", 12, Ui.Value, TextAnchor.MiddleRight);
+                y += 22;
+                if (PBtn(x, y, 92, 28, "½배", false, PixelGrid.CanHalf(pixCell) && !paint.Busy)) StepCell(-1);
+                if (PBtn(x + 96, y, 92, 28, "2배", false, PixelGrid.CanDouble(pixCell) && !paint.Busy)) StepCell(1);
+                y += 38;
                 if (!pixErase) PSlide(e, "xo", "불투명도", x, ref y, w, ref pixOpacity, 0.05f, 1, false, "%");
                 Ui.Text(Ui.R(x, y, 140, 22), "격자 보기", 12, Ui.Label);
                 var gt = Ui.R(x + w - 34, y + 2, 34, 18);
@@ -889,9 +895,12 @@ namespace DMNoteKeyViewer
 
         void PickTool(PT t) { if (t == PT.Pick) UsePicker(); else ptool = t; if (t != PT.Cut) cutPts = null; }
 
+        /// <summary>픽셀 칸은 절반·두 배로만: 먼저 찍은 칸과 줄이 어긋나지 않아요.</summary>
+        void StepCell(int d) { if (!paint.Busy) pixCell = PixelGrid.Step(pixCell, d); }
+
         void StepSize(int d)
         {
-            if (ptool == PT.Pixel) { pixCell = Mathf.Clamp(pixCell + d, 1, MaxCell); return; }
+            if (ptool == PT.Pixel) { StepCell(d); return; }
             if (!IsBrush(ptool) && !NukPen) return;
             float s = BrushSize;
             s = Mathf.Clamp(s + d * Mathf.Max(1, Mathf.Round(s * 0.15f)), 1, MaxBrush);
