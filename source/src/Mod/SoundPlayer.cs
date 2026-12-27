@@ -14,7 +14,7 @@ using UnityEngine.Networking;
 namespace DMNoteKeyViewer
 {
     /// <summary>
-    /// 키 소리 (DM Note soundEnabled / soundPath / soundVolume).
+    /// 키 소리 (DM Note soundEnabled / soundPath / soundVolume + 이 모드의 soundStart / soundEnd, 볼륨 500%까지).
     /// wav는 바로 읽고, mp3·ogg는 캐시 파일로 써서 UnityWebRequest로 불러와요.
     /// </summary>
     public sealed class SoundPlayer : MonoBehaviour
@@ -45,8 +45,7 @@ namespace DMNoteKeyViewer
 
         void OnDestroy()
         {
-            foreach (var c in clips.Values) if (c != null) Destroy(c);
-            clips.Clear();
+            Clear();
             if (Instance == this) Instance = null;
         }
 
@@ -55,8 +54,112 @@ namespace DMNoteKeyViewer
         {
             foreach (var c in clips.Values) if (c != null) Destroy(c);
             clips.Clear();
+            foreach (var c in shaped.Values) if (c != null) Destroy(c);
+            shaped.Clear(); waves.Clear(); wanted.Clear(); shown = null;
             failed.Clear();
         }
+
+        // ── 자르고 키운 소리 (볼륨이 100%를 넘거나 앞뒤를 잘랐을 때만 따로 만들어 둬요) ──
+        struct Shape : IEquatable<Shape>
+        {
+            public string Ref; public float A, B, Gain;
+            public bool Equals(Shape o) { return A == o.A && B == o.B && Gain == o.Gain && Ref == o.Ref; }
+            public override bool Equals(object o) { return o is Shape && Equals((Shape)o); }
+            public override int GetHashCode() { return Ref.GetHashCode() ^ A.GetHashCode() * 31 ^ B.GetHashCode() * 17 ^ Gain.GetHashCode(); }
+        }
+        readonly Dictionary<Shape, AudioClip> shaped = new Dictionary<Shape, AudioClip>();
+        readonly HashSet<Shape> wanted = new HashSet<Shape>();
+        Coroutine warming;
+
+        static Shape ShapeOf(string reference, float volume, float start, float end) { return new Shape { Ref = reference, A = start, B = end, Gain = Mathf.Max(1, volume) }; }
+
+        AudioClip Shaped(Preset preset, Shape s)
+        {
+            var c = Clip(preset, s.Ref);
+            if (c == null || s.A <= 0 && s.B <= 0 && s.Gain <= 1) return c;
+            AudioClip r;
+            if (shaped.TryGetValue(s, out r)) return r;
+            r = c;
+            try
+            {
+                int at, n, ch = c.channels; SoundCut.Range(c.samples, c.frequency, s.A, s.B, out at, out n);
+                var src = Samples(c);
+                if (src != null && n > 0)
+                {
+                    r = AudioClip.Create(c.name + "~", n, ch, c.frequency, false);
+                    r.SetData(SoundCut.Bake(src, ch, c.frequency, at, n, s.Gain), 0);
+                }
+            }
+            catch (Exception e) { r = c; Main.Log("소리를 자르거나 키우지 못했어요: " + e.Message); }
+            shaped[s] = r;
+            return r;
+        }
+
+        static float[] Samples(AudioClip c)
+        {
+            var d = new float[c.samples * c.channels];
+            return d.Length > 0 && c.GetData(d, 0) ? d : null;
+        }
+
+        /// <summary>처음 누를 때 늦거나 안 들리지 않게, 이 화면의 키 소리를 미리 준비해요 (한 프레임에 하나씩).</summary>
+        public void Warm(Preset preset, IList<KeyElement> keys)
+        {
+            wanted.Clear();
+            foreach (var k in keys)
+            {
+                string path = k.Raw != null && J.Bool(k.Raw, "soundEnabled", false) ? J.Str(k.Raw, "soundPath") : null;
+                if (!string.IsNullOrEmpty(path)) wanted.Add(ShapeOf(path, SoundCut.Volume(k.Raw), SoundCut.Start(k.Raw), SoundCut.End(k.Raw)));
+            }
+            try
+            {
+                if (warming != null) StopCoroutine(warming);
+                warming = wanted.Count > 0 || shaped.Count > 0 ? StartCoroutine(WarmUp(preset, new List<Shape>(wanted))) : null;
+            }
+            catch (Exception e) { warming = null; Main.Log("소리를 미리 준비하지 못했어요: " + e.Message); } // 누를 때 만들면 돼요
+        }
+
+        IEnumerator WarmUp(Preset preset, List<Shape> list)
+        {
+            foreach (var s in list)
+            {
+                yield return null;
+                Clip(preset, s.Ref);
+                for (float until = Time.unscaledTime + 10; loading.Contains(s.Ref) && Time.unscaledTime < until;) yield return null;
+                if (!shaped.ContainsKey(s)) Shaped(preset, s);
+            }
+            // 안 쓰게 된 것은 지워요 (재생 중인 건 다음에)
+            List<Shape> old = null;
+            foreach (var kv in shaped) if (!wanted.Contains(kv.Key) && !InUse(kv.Value)) (old = old ?? new List<Shape>()).Add(kv.Key);
+            if (old != null) foreach (var s in old) { AudioClip c = shaped[s], b; shaped.Remove(s); if (c != null && !(clips.TryGetValue(s.Ref, out b) && ReferenceEquals(b, c))) Destroy(c); }
+            warming = null;
+        }
+
+        bool InUse(AudioClip c) { foreach (var v in voices) if (v.isPlaying && ReferenceEquals(v.clip, c)) return true; return false; }
+
+        // ── 편집 창의 파형 ──
+        public sealed class Wave { public float[] Lo, Hi; public float Ms; }
+        readonly Dictionary<string, Wave> waves = new Dictionary<string, Wave>();
+
+        public bool Failed(string reference) { return failed.Contains(reference); }
+
+        /// <summary>파형 (아직 불러오는 중이거나 못 읽으면 null).</summary>
+        public Wave WaveOf(Preset preset, string reference)
+        {
+            Wave w;
+            if (waves.TryGetValue(reference, out w)) return w;
+            var c = Clip(preset, reference);
+            if (c == null) return null;
+            var d = Samples(c);
+            if (d == null) { failed.Add(reference); return null; }
+            w = new Wave { Ms = c.samples * 1000f / c.frequency };
+            SoundCut.Peaks(d, c.channels, 4096, out w.Lo, out w.Hi);
+            return waves[reference] = w;
+        }
+
+        AudioSource shown; string shownRef; float shownFrom;
+
+        /// <summary>마지막으로 튼 소리가 이것이면 지금 원본의 몇 ms를 지나는지, 아니면 -1.</summary>
+        public float PlayingAt(string reference) { return shown != null && shownRef == reference && shown.isPlaying ? shownFrom + shown.time * 1000 : -1; }
 
         /// <summary>키를 눌렀을 때 (메인 스레드).</summary>
         public void OnKey(Preset preset, KeyElement k, int serial)
@@ -65,14 +168,14 @@ namespace DMNoteKeyViewer
             string path = J.Str(k.Raw, "soundPath");
             if (serial != lastSerial) { lastSerial = serial; played.Clear(); }
             if (path != null && !played.Add(path)) return; // 한 번 누른 것에 같은 소리가 겹쳐서 커지지 않게
-            Play(preset, path, J.Num(k.Raw, "soundVolume", 100) / 100f);
+            Play(preset, path, SoundCut.Volume(k.Raw), SoundCut.Start(k.Raw), SoundCut.End(k.Raw));
         }
         int lastSerial = -1; readonly HashSet<string> played = new HashSet<string>();
 
-        public void Play(Preset preset, string reference, float volume)
+        public void Play(Preset preset, string reference, float volume, float start = 0, float end = 0)
         {
             if (preset == null || string.IsNullOrEmpty(reference)) return;
-            var clip = Clip(preset, reference);
+            var clip = Shaped(preset, ShapeOf(reference, volume, start, end));
             if (clip == null) return;
             var v = voices[nextVoice];
             nextVoice = (nextVoice + 1) % voices.Length;
@@ -80,6 +183,7 @@ namespace DMNoteKeyViewer
             v.clip = clip;
             v.volume = Mathf.Clamp01(volume);
             v.Play();
+            shown = v; shownRef = reference; shownFrom = start;
         }
 
         /// <summary>미리 불러 두기 (편집 화면에서 고른 직후 등).</summary>

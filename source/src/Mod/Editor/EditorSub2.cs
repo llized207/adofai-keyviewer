@@ -14,7 +14,7 @@ namespace DMNoteKeyViewer
 {
     /// <summary>
     /// 설정하기 창 (2): 사운드 설정, 카운터 모션 설정, 스프라이트 이미지·포즈.
-    ///   사운드: soundEnabled, soundPath (dmnote-local-sound://id), soundVolume
+    ///   사운드: soundEnabled, soundPath (dmnote-local-sound://id), soundVolume (500까지), soundStart·soundEnd (ms, EditorSound.cs)
     ///   모션: counter.animation = { enabled, scale, durationMs, bezier[4] }
     ///   스프라이트: baseImage + referenceNaturalSize, idleTransform, poses[] = { poseId, triggers[키 id], transform, imageOverride, imageOverrideMetrics }
     /// </summary>
@@ -111,6 +111,7 @@ namespace DMNoteKeyViewer
         {
             int n = Mathf.Min(6, PresetSounds().Count);
             float h = 10 + 3 * 32 + 8 + 10;
+            if (!string.IsNullOrEmpty(J.Str(El(), "soundPath"))) h += WaveCard + 10;
             if (n > 0) h += 22 + n * 28 + 8 + 10;
             return h;
         }
@@ -141,13 +142,14 @@ namespace DMNoteKeyViewer
             if (Ui.Click(bPlay) && !string.IsNullOrEmpty(cur) && SoundPlayer.Instance != null)
             {
                 if (SoundPlayer.Instance.Clip(ov.CurrentPreset, cur) == null) Toast("불러오는 중이거나 읽을 수 없는 소리예요");
-                SoundPlayer.Instance.Play(ov.CurrentPreset, cur, J.Num(el, "soundVolume", 100) / 100f);
+                PlaySound(el);
             }
-            if (Ui.Click(bClr) && !string.IsNullOrEmpty(cur)) { el.Remove("soundPath"); Changed(); }
+            if (Ui.Click(bClr) && !string.IsNullOrEmpty(cur)) { SetSound(el, null); Changed(); }
 
+            float ly = y + 10 + 3 * 32 + 8 + 10;
+            if (!string.IsNullOrEmpty(cur)) { DrawWave(e, el, cur, x + 10, ly, cw); ly += WaveCard + 10; }
             var list = PresetSounds();
             if (list.Count == 0) return;
-            float ly = y + 10 + 3 * 32 + 8 + 10;
             Ui.Text(Ui.R(x + 12, ly, cw, 20), "프리셋 안 소리", 11, Ui.Dim);
             ly += 22;
             int n = Mathf.Min(6, list.Count);
@@ -163,10 +165,10 @@ namespace DMNoteKeyViewer
                 Ui.TextFit(Ui.R(x + 22, ly, cw - 24, 28), SoundName(r), 12, on ? Ui.Value : Ui.Label);
                 if (Ui.Click(rr))
                 {
-                    el["soundPath"] = r;
+                    SetSound(el, r);
                     if (!J.Bool(el, "soundEnabled", false)) el["soundEnabled"] = true;
                     Changed();
-                    if (SoundPlayer.Instance != null) SoundPlayer.Instance.Play(ov.CurrentPreset, r, J.Num(el, "soundVolume", 100) / 100f);
+                    PlaySound(el);
                 }
                 ly += 28;
             }
@@ -186,10 +188,10 @@ namespace DMNoteKeyViewer
                 string reference = ov.AddSound(data, ext, Path.GetFileNameWithoutExtension(path));
                 if (reference == null || selKind != kind || selIndex != index || El() == null) return;
                 var t = El();
-                t["soundPath"] = reference;
+                SetSound(t, reference);
                 t["soundEnabled"] = true;
                 Changed();
-                if (SoundPlayer.Instance != null) SoundPlayer.Instance.Play(ov.CurrentPreset, reference, J.Num(t, "soundVolume", 100) / 100f);
+                PlaySound(t);
             });
         }
 

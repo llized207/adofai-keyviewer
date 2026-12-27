@@ -888,6 +888,17 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       for(int vi=0;vi<480;vi++) vcx[vi]=0; for(int vf=0;vf<200;vf++) vcm.Process(vcx,0,null); OkN("잡음 제거: 조용하면 0", vcm.Loud<1);
       bool vcBad=false; try{ new VoiceClean(new byte[100]); }catch(Exception){ vcBad=true; } OkN("잡음 제거: 깨진 모델은 오류", vcBad);
     }
+    { // 키 소리 자르기·키우기·파형
+      int scA,scN; SoundCut.Range(44100,44100,100,300,out scA,out scN); Eq("sound range", scA+" "+scN, "4410 8820");
+      SoundCut.Range(44100,44100,0,0,out scA,out scN); Eq("sound whole", scA+" "+scN, "0 44100"); SoundCut.Range(1000,44100,9000,9500,out scA,out scN); Eq("sound outside", scA+" "+scN, "780 220"); SoundCut.Range(50,44100,0,0,out scA,out scN); Eq("sound tiny", scA+" "+scN, "0 50");
+      var scX=new float[2000]; for(int sci=0;sci<1000;sci++){ scX[sci*2]=.1f; scX[sci*2+1]=-.1f; }
+      var scY=SoundCut.Bake(scX,2,8000,100,500,5); Eq("sound gain", scY.Length+" "+scY[500].ToString("0.00")+" "+scY[501].ToString("0.00")+" "+(scY[0]<.1f)+" "+(scY[998]<.05f), "1000 0.50 -0.50 True True");
+      scY=SoundCut.Bake(scX,2,8000,0,1000,1); OkN("sound same", scY[0]==.1f && scY[1999]==-.1f);
+      float scP=-9; bool scUp=true; for(int sci=-600;sci<=600;sci++){ float scv=SoundCut.Limit(sci/100f); if(scv<scP||Math.Abs(scv)>1) scUp=false; scP=scv; } OkN("sound limit", scUp && SoundCut.Limit(.5f)==.5f && SoundCut.Limit(float.NaN)==0);
+      float[] scL,scH; SoundCut.Peaks(scX,2,100,out scL,out scH); Eq("sound peaks", scL.Length+" "+scL[50]+" "+scH[99], "100 -0.1 0.1");
+      var scI=SoundCut.Picture(new float[]{0,-1,0},new float[]{0,1,.5f},3,10,1); string scS=""; for(int sci=0;sci<3;sci++){ int scc=0; for(int scj=0;scj<10;scj++) if(scI[scj*3+sci]>127) scc++; scS+=scc+" "; } Eq("sound picture", scS, "2 10 4 ");
+      var scE=new Dictionary<string,object>{{"soundVolume",900.0}}; SoundCut.Write(scE,12.34f,500,500); Eq("sound write", Json.Write(scE)+SoundCut.Volume(scE), "{\"soundVolume\":900,\"soundStart\":12.3}5"); SoundCut.Write(scE,0,300,500); Eq("sound write2", SoundCut.Start(scE)+" "+SoundCut.End(scE), "0 300");
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

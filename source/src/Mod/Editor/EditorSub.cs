@@ -60,7 +60,7 @@ namespace DMNoteKeyViewer
             return row;
         }
 
-        float SubWidth() { return sub == SubPop.Mapping || sub == SubPop.SubMapping ? 170 : sub == SubPop.Sprite ? 210 : 190; }
+        float SubWidth() { return sub == SubPop.Mapping || sub == SubPop.SubMapping ? 170 : sub == SubPop.Sprite ? 210 : sub == SubPop.Sound ? 320 : 190; }
 
         /// <summary>작은 값 칸 한 줄 (칸 26 + 슬라이더).</summary>
         const float PairH = 44;

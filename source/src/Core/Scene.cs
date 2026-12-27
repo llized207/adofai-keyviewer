@@ -418,7 +418,7 @@ namespace DMNoteKeyViewer.Core
         // 모양이 같은 키·트랙은 텍스처를 한 번만 구워요
         static readonly HashSet<string> NotFaceKeys = new HashSet<string> { SubNote.Name,
             "judgeColor", "judgeOpacity", "judgeExact", "dx", "dy", "id", "count", "pressAnim", "pressAnimMs", "zIndex", "displayText", "activeDisplayText", "activeFontSize", "activeFontWeight", "activeFontBold", "activeFontItalic", "activeFontUnderline", "activeFontStrikethrough", "activeFontFamily", "activeTextShadow", "textOutline", "activeTextOutline", "counter", "className", "hidden", "layerLocked", "layerName", "groupId", "rotation",
-            "soundEnabled", "soundPath", "soundVolume", "fontSize", "fontColor", "activeFontColor", "fontGradient",
+            "soundEnabled", "soundPath", "soundVolume", SoundCut.StartKey, SoundCut.EndKey, "fontSize", "fontColor", "activeFontColor", "fontGradient",
             "activeFontGradient", "fontWeight", "fontBold", "fontItalic", "fontUnderline", "fontStrikethrough", "fontFamily", "textShadow" };
 
         static string StyleKey(Dictionary<string, object> raw, bool notes)

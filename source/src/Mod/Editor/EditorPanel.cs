@@ -452,7 +452,7 @@ namespace DMNoteKeyViewer
                 var snd = new CardDef();
                 snd.Rows.Add(Tog("키 사운드 사용", "soundEnabled", false, el));
                 snd.Rows.Add(SubBtn("사운드 설정", SubPop.Sound));
-                snd.Rows.Add(Num("vol", "사운드 볼륨", "soundVolume", 100, "%", el, 0, 100));
+                snd.Rows.Add(Num("vol", "사운드 볼륨", "soundVolume", 100, "%", el, 0, SoundCut.MaxVolume));
                 cards.Add(snd);
             }
         }

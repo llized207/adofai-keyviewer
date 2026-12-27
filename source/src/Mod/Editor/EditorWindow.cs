@@ -207,6 +207,7 @@ namespace DMNoteKeyViewer
             CommitOnClickAway(e);
             FindTick(e);
             SlideInput(e);
+            CutInput(e);
             if (ResizeInput(e)) return;
 
             if (!ReferenceEquals(liveScene, sc))

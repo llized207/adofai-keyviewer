@@ -963,6 +963,7 @@ namespace DMNoteKeyViewer
                         var pr = loadedPreset;
                         var snd = scene;
                         scene.KeyPressed += k => { if (SoundPlayer.Instance != null) SoundPlayer.Instance.OnKey(pr, k, snd.PressSerial); };
+                        if (SoundPlayer.Instance != null) SoundPlayer.Instance.Warm(pr, scene.Layout.Keys);
                     }
                     KeepTextures(oldKeys, sceneTag);
                     CamManager.Keep(scene.CamDevices);
