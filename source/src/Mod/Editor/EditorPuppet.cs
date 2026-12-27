@@ -131,15 +131,7 @@ namespace DMNoteKeyViewer
                     settings.PuppetMic = v; Main.SaveSettings(); cardsStale = true;
                 },
             });
-            if (settings.PuppetMic)
-            {
-                c.Rows.Add(new Row
-                {
-                    Kind = RK.Dropdown, Label = "마이크", Options = DeviceOpts("기본 마이크", Voice.Names(), settings.PuppetMicDev),
-                    GetS = () => settings.PuppetMicDev ?? "", SetS = v => { settings.PuppetMicDev = v; Main.SaveSettings(); cardsStale = true; },
-                });
-                c.Rows.Add(new Row { Kind = RK.Number, Id = "pmic", Label = "마이크 감도", Suffix = "%", GetN = () => settings.PuppetMicGain, SetN = v => { settings.PuppetMicGain = Mathf.Clamp(v, 10, 1000); Main.SaveSettings(); } });
-            }
+            if (settings.PuppetMic) MicRows(c);
             cards.Add(c);
         }
     }

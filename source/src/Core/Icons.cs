@@ -69,6 +69,9 @@ namespace DMNoteKeyViewer.Core
             { "el-puppet", (x, y) =>
                 Ring(x, y, 12, 13.4f, 8.2f, W) && !(y < 8.4f && x > 6.2f && x < 9.4f) || Poly(x, y, 3.6f, 1.8f, 11.2f, 5.2f, 4.2f, 11.4f) && !Poly(x, y, 5.6f, 5, 8.6f, 6.4f, 5.9f, 8.8f) || Poly(x, y, 20.4f, 1.8f, 12.8f, 5.2f, 19.8f, 11.4f) && !Poly(x, y, 18.4f, 5, 15.4f, 6.4f, 18.1f, 8.8f) ||
                 Disc(x, y, 8.9f, 13, 1.35f) || Disc(x, y, 15.1f, 13, 1.35f) || Seg(x, y, 10, 17, 12, 16.3f, 0.7f) || Seg(x, y, 14, 17, 12, 16.3f, 0.7f) },
+            { "el-talk", (x, y) => // 말하는 얼굴 + 소리
+                Ring(x, y, 9.2f, 12, 7.2f, W) || Disc(x, y, 6.7f, 10.2f, 1.3f) || Disc(x, y, 11.7f, 10.2f, 1.3f) || Ring(x, y, 9.2f, 14.9f, 1.8f, 1.5f) ||
+                x > 17.6f && Math.Abs(y - 12) < (x - 9.2f) * 0.55f && (Ring(x, y, 9.2f, 12, 10.6f, W) || Ring(x, y, 9.2f, 12, 13.9f, W)) },
             // 그림판 도구
             { "addimage", (x, y) =>
                 RRLine(x, y, 3, 6.5f, 15, 13.5f, 2.2f, W) && !RR(x, y, 13, 1, 11, 10.5f, 0) || Disc(x, y, 7.6f, 11, 1.6f) || Poly(x, y, 4.5f, 18.5f, 9, 13.2f, 11.5f, 16, 13.4f, 14, 16.6f, 18.5f) ||

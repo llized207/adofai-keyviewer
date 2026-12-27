@@ -39,6 +39,7 @@ namespace DMNoteKeyViewer
         public bool Experimental = false;  // 실험적 기능 (지금은 버츄얼). 켜야 쓸 수 있어요
         // 버츄얼 얼굴 추적·마이크: 사람마다 다른 장치라 프리셋이 아니라 이 컴퓨터에만 저장해요
         public bool PuppetCam, PuppetMic; public string PuppetCamDev = "", PuppetMicDev = ""; public float PuppetMicGain = 100f;
+        public bool TalkMic = false;       // 짚톡이 마이크를 써도 되는지 (프리셋을 받은 것만으로 마이크가 켜지지 않게 이 컴퓨터에만 저장)
         public string SecondTab = "";       // 같이 보여줄 두 번째 탭 (손·발 등, "" = 없음)
         public float GridSnap = 1f;        // 옮기기·크기 바꾸기 격자 (px, 1 = 1px 단위)
         public bool GridSnapV2;            // 예전 기본값 5 → 1로 한 번 바꿨는지

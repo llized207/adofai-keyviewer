@@ -984,6 +984,7 @@ namespace DMNoteKeyViewer
                 case "addcursor": case "cursor": return "el-cursor";
                 case "addtext": case "text": return "text";
                 case "addimage": case "sprite": return "image";
+                case "addtalk": case "talk": return "el-talk";
                 case "adddraw": case "draw": return "brush";
                 case "addcam": case "cam": return "el-cam";
                 case "addvideo": case "video": return "el-video";

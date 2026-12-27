@@ -82,7 +82,7 @@ namespace DMNoteKeyViewer
         }
 
         // ── 줄 정의 ──
-        enum RK { Toggle, Number, XY, Dropdown, ColorRow, Button, TextIn, KeyMap, FontStyle, Segment, Info, AlignIcons, Count }
+        enum RK { Toggle, Number, XY, Dropdown, ColorRow, Button, TextIn, KeyMap, FontStyle, Segment, Info, AlignIcons, Count, Meter }
 
         sealed class Row
         {
@@ -255,7 +255,7 @@ namespace DMNoteKeyViewer
             string ln = J.Str(el, "layerName");
             if (!string.IsNullOrEmpty(ln)) return ln;
             if (selKind == 2 && TextStyle(el) != null) return TextName(TextStyle(el));
-            return selKind == 3 ? (CamRef.IsPuppet(el) ? "버츄얼" : CamRef.IsVideo(el) ? "영상" : CamRef.IsScreen(el) ? "모니터 화면" : "캠") : selKind == 4 ? "그래프" : selKind == 5 ? "노브" : selKind == 6 ? "커서 트래커" : "이미지";
+            return selKind == 3 ? (CamRef.IsPuppet(el) ? "버츄얼" : CamRef.IsVideo(el) ? "영상" : CamRef.IsScreen(el) ? "모니터 화면" : "캠") : selKind == 4 ? "그래프" : selKind == 5 ? "노브" : selKind == 6 ? "커서 트래커" : TalkImage.On(el) ? "짚톡" : "이미지";
         }
 
         List<CardDef> BuildCards(string tab)
@@ -817,10 +817,11 @@ namespace DMNoteKeyViewer
 
         void BuildSpriteCards(List<CardDef> cards, Dictionary<string, object> el)
         {
+            bool text = TextStyle(el) != null, talk = !text && TalkImage.On(el);
+            if (talk) BuildTalkCard(cards, el); // 짚톡이면 마이크 설정이 바로 보이게 맨 위에
             BuildTransformCard(cards, el);
             BuildAttachCard(cards, el);
-            bool text = TextStyle(el) != null;
-            if (text) BuildTextCards(cards, el);
+            if (text) BuildTextCards(cards, el); else if (!talk) BuildTalkCard(cards, el);
             var a = new CardDef();
             a.Rows.Add(new Row
             {
@@ -953,6 +954,7 @@ namespace DMNoteKeyViewer
             switch (row.Kind)
             {
                 case RK.AlignIcons: DrawAlignIcons(row, x, y, w); break;
+                case RK.Meter: DrawMeter(right, y); break;
                 case RK.Toggle:
                     {
                         var r = Ui.R(right - 28, y + 8.5f, 28, 15);

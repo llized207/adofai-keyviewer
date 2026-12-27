@@ -816,6 +816,10 @@ namespace DMNoteKeyViewer
             CamManager.TickVideos();
             CamManager.TickMonitors();
             CamManager.TickPuppets();
+            Voice.Talk = scene != null && scene.HasTalk || scene2 != null && scene2.HasTalk;
+            Voice.Tick();
+            if (scene != null) scene.Voice(Voice.Talking && settings.TalkMic, InputHook.Now);
+            if (scene2 != null) scene2.Voice(Voice.Talking && settings.TalkMic, InputHook.Now);
             // F9 = 편집 창 열기 (닫기는 편집 창이 받아요)
             if (!EditorWindow.IsOpen && !SettingsUI.CapturingKey && Time.frameCount - EditorWindow.ClosedFrame > 5 && Application.isFocused && Shortcuts.Down(Act.Editor))
             {
@@ -1305,7 +1309,7 @@ namespace DMNoteKeyViewer
         void OnDestroy()
         {
             FinishSave(true);
-            CamManager.StopAll();
+            CamManager.StopAll(); Voice.Stop();
             VideoShrink.Cancel();
             MacPicker.Running = false;
             SaveCounts(false);

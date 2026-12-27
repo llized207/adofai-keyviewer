@@ -846,6 +846,21 @@ static class T {
       Eq("cell find", PixelGrid.Of(pgA(20,200,0),200,200) + " " + PixelGrid.Of(pgA(20,210,0),210,210) + " " + PixelGrid.Of(pgA(20,288,80),288,288) + " " + PixelGrid.Of(pgA(7,140,0),140,140) + " " + PixelGrid.Of(pgA(20,200,3),200,200) + " " + PixelGrid.Of(new byte[400],10,10), "20 20 20 7 1 0");
       Eq("cell fit", PixelGrid.Fit(16,new[]{20}) + " " + PixelGrid.Fit(16,new[]{1,20}) + " " + PixelGrid.Fit(16,new[]{1,0}) + " " + PixelGrid.Fit(16,new[]{8}) + " " + PixelGrid.Fit(16,new[]{64}) + " " + PixelGrid.Fit(16,new[]{7}) + " " + PixelGrid.Fit(16,new[]{20,40,32}) + " " + PixelGrid.Fit(20,new[]{100}) + " " + PixelGrid.Fit(16,new[]{101}) + " " + PixelGrid.Fit(16,new[]{300}), "20 20 16 16 16 14 16 20 16 16");
     }
+    { // 짚톡: 말하면 바뀌는 이미지
+      var tkP = Preset.Load("{\"embeddedLocalImages\":[{\"imageId\":\"a\",\"extension\":\"png\",\"dataBase64\":\"iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAAATElEQVR4Xu3QsQ3AMAzAMDdj//+3BfKCFg/kBYKed+abxc7itktg5WDlYOVg5WDlYOVg5WDlYOVg5WDlYOVg5WDlYOVg5WDlYOVg9QMPjAFZ/OlqNgAAAABJRU5ErkJggg==\"},{\"imageId\":\"c\",\"extension\":\"png\",\"dataBase64\":\"iVBORw0KGgoAAAANSUhEUgAAAFAAAAB4CAYAAABl7nX2AAABEUlEQVR4Xu3QsQ3AMAzAMDf/H9avWiAnWCu5a9HzznzD2lmXXAZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGBkYGRgZGP50KArcqUYhsAAAAAElFTkSuQmCC\"}],\"keys\":{\"4key\":[\"A\"]},\"keyPositions\":{\"4key\":[{\"id\":\"k\",\"dx\":0,\"dy\":300,\"width\":60,\"height\":60}]},\"spritePositions\":{\"4key\":[{\"id\":\"t\",\"dx\":0,\"dy\":0,\"width\":100,\"height\":50,\"activation\":\"onPress\"}]}}");
+string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
+      var tkE = (Dictionary<string,object>)J.Arr(J.Obj(tkP.Root,"spritePositions"),"4key")[0];
+      TalkImage.SetIdle(tkE, tkA, 40, 40); TalkImage.SetTalk(tkE, tkC, 80, 120); TalkImage.SetJump(tkE, 12); tkE["talkHold"] = 300.0;
+      Eq("talk set", J.Num(tkE,"height",0) + " " + J.Num(J.Obj(TalkImage.Pose(tkE),"imageOverrideMetrics"),"width",0) + "x" + J.Num(J.Obj(TalkImage.Pose(tkE),"imageOverrideMetrics"),"height",0) + " " + TalkImage.Jump(tkE) + " " + J.Num(tkE,"transitionMs",0), "100 40x60 12 90");
+      var tkS = new Scene(tkP, "4key", 1f, new SizeGfx(), new BakeCache(), 0f);
+      Func<double,string> tkD = tkT => { var tkL = new List<DrawCmd>(); tkS.BuildCommands(tkT, tkL); foreach (var tkQ in tkL) if (tkQ.Affine) return tkQ.W.ToString("0") + "x" + tkQ.H.ToString("0") + "@" + tkQ.F.ToString("0"); return "없음"; };
+      string tkR0 = tkD(1); tkS.Voice(true, 1); string tkR1 = tkD(1.5); tkS.Voice(true, 1.55); tkS.Voice(false, 1.6); string tkR2 = tkD(1.7); tkS.Voice(false, 1.75); string tkR3 = tkD(1.76); tkS.Voice(false, 1.95); string tkR4 = tkD(2.5);
+      Eq("talk draw", tkS.HasTalk + " " + tkR0 + " " + tkR1 + " " + tkR2 + " " + tkR3 + " " + tkR4, "True 100x100@0 100x150@-37 100x150@-37 100x150@-37 100x100@0");
+      tkS.Voice(true, 3); tkS.ReleaseAll(3.1); string tkR5 = tkD(3.5); tkS.PressVisible = false; string tkR6 = tkD(3.5); tkS.Voice(false, 4); Eq("talk release/editor", tkR5 + " " + tkR6 + " " + tkD(4.1) + " " + tkS.Stats.Total, "100x150@-37 100x150@-37 100x100@0 0");
+      TalkImage.Set(tkE, false); var tkP2 = Preset.Load(Json.Write(tkP.Root)); var tkE2 = (Dictionary<string,object>)J.Arr(J.Obj(tkP2.Root,"spritePositions"),"4key")[0];
+      string tkOff = TalkImage.On(tkE2) + " " + new Scene(tkP2, "4key", 1f, new SizeGfx(), new BakeCache(), 0f).HasTalk; TalkImage.Set(tkE2, true); Eq("talk off/on", tkOff + " " + (J.Str(TalkImage.Pose(tkE2),"imageOverride") == tkC) + " " + (tkP2.ResolveImage(tkC) != null) + " " + J.Arr(tkE2,"poses").Count, "False False True True 1");
+      var tkG = new TalkGate(); Eq("talk gate", tkG.Feed(.015f) + " " + tkG.Feed(.021f) + " " + tkG.Feed(.015f) + " " + tkG.Feed(.011f) + " " + TalkGate.Meter(0) + " " + TalkGate.Meter(2), "False True True False 0 1");
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

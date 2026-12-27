@@ -174,6 +174,7 @@ namespace DMNoteKeyViewer.Core
                         p.NatW = J.Num(m, "width", 0);
                         p.NatH = J.Num(m, "height", 0);
                     }
+                    if (p.Triggers.Contains(TalkImage.Trigger)) s.OnPress = false; // 말하는 동안 내내 보여야 해서
                     s.Poses.Add(p);
                 }
             s.Prepare();

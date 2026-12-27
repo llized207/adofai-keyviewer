@@ -1005,3 +1005,21 @@ Ctrl+클릭: 모서리 고르기	Ctrl+click: pick corners	Ctrl+点击：选择�
 보조키를 정했어요. [노트] 탭의 [보조키]에서 색을 따로 정할 수 있어요	Sub key set. Give it its own colors in [Note] tab → [Sub key]	已设置辅助键，可在[音符]标签的[辅助键]中单独设置颜色	補助キーを設定しました。[ノート]タブの[補助キー]で色を別に決められます
 보조키는 키를 하나씩 골라서 정해요	Pick one key at a time to set its sub key	请逐个选择按键来设置辅助键	補助キーはキーを1つずつ選んで設定します
 보조키를 {0}(으)로 정했어요	Sub key set to {0}	辅助键已设为 {0}	補助キーを{0}に設定しました
+짚톡	Talk image	说话图	しゃべる画像
+짚톡 {0}	Talk image {0}	说话图 {0}	しゃべる画像 {0}
+짚톡 추가 (말하면 바뀌는 이미지)	Add talk image (changes when you speak)	添加说话图（说话时切换）	しゃべる画像を追加（話すと変わる）
+짚톡 (말하면 바뀜)	Change when I speak	说话时切换图片	話すと変わる
+말 안 할 때	Not speaking	不说话时	話していない時
+말할 때	Speaking	说话时	話している時
+말할 때 튀어 오르기	Jump when speaking	说话时跳起	話す時に跳ねる
+말 끝나고 유지	Hold after speaking	说完后保持	話し終えた後の維持
+마이크 켜기	Use microphone	开启麦克风	マイクを使う
+지금 소리	Sound now	当前音量	今の音量
+마이크를 켜는 중…	Starting mic…	正在开启…	マイク起動中…
+목소리	Voice	声音	声
+넣기	Add	添加	入れる
+말할 때 이미지 선택	Choose the speaking image	选择说话时的图片	話している時の画像を選択
+말 안 할 때 이미지 선택	Choose the not-speaking image	选择不说话时的图片	話していない時の画像を選択
+이제 말할 때 이미지를 골라 주세요	Now choose the image for when you speak	现在请选择说话时的图片	次は話している時の画像を選んでください
+마이크에 말하면 이미지가 바뀌어요	Speak into the mic and the image changes	对着麦克风说话，图片就会切换	マイクに話すと画像が変わります
+마이크를 켜면 말할 때 이미지가 바뀌어요	Turn on the microphone to make the image change when you speak	开启麦克风后，说话时图片会切换	マイクをオンにすると、話した時に画像が変わります

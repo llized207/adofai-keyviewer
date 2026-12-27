@@ -269,6 +269,7 @@ namespace DMNoteKeyViewer.Core
         {
             public SpriteRuntime Rt;
             public float Alpha = 1;          // 이미지 투명도
+            public bool Talk, Talking; public double Hold; // 짚톡: 목소리가 들리면 바뀌어요 (TalkImage)
             public KeyVis Host; public string Show; // 붙은 키 (attachKey): 키의 누르는 애니메이션을 같이 해요. Show: held 누를 때만, idle 안 누를 때만
             public int[] Grow;               // 외곽선·그림자가 이미지 밖으로 나가는 만큼 (왼·위·오른·아래 px)
             public Dictionary<string, float[]> Pad; // 텍스처가 이미지 상자보다 큰 만큼 (왼·위·오른·아래 px)
@@ -851,6 +852,7 @@ namespace DMNoteKeyViewer.Core
                     def.Y -= Layout.OffsetY;
                     var adj = ImageAdjust.Parse(raw);
                     var sv = new SpriteVis { Rt = new SpriteRuntime(def), Alpha = adj.Alpha, Grow = adj.Around ? adj.Pads(1, 1) : null, Host = host, Show = J.Str(raw, "attachShow") };
+                    if (sv.Rt.TriggerIds.Contains(TalkImage.Trigger)) { sv.Talk = HasTalk = true; sv.Hold = Math.Max(0, J.Num(raw, "talkHold", TalkImage.Hold)) / 1000.0; }
                     // 쓰일 수 있는 이미지마다 텍스처 (보이는 크기 × 배율에 맞춤)
                     var targets = new List<SpriteDef.Target> { def.Resolve(new HashSet<string>()) };
                     foreach (var pose in def.Poses)
@@ -1562,7 +1564,7 @@ namespace DMNoteKeyViewer.Core
                 }
                 if (!hit) continue;
                 if (sv.Rt.Def.OnPress) { if (edge) sv.Rt.OnPressEdge(pressedIds, t); }
-                else sv.Rt.OnHeldChanged(pressedIds, t, t);
+                else sv.Rt.OnHeldChanged(HeldFor(sv), t, t);
             }
         }
 
@@ -1659,7 +1661,35 @@ namespace DMNoteKeyViewer.Core
             }
             foreach (var v in subs) { if (v.NotePressed) v.Lane.Release(time); v.NotePressed = false; }
             pressedIds.Clear();
-            foreach (var sv in sprites) sv.Rt.OnHeldChanged(pressedIds, time, time);
+            foreach (var sv in sprites) sv.Rt.OnHeldChanged(HeldFor(sv), time, time);
+        }
+
+        /// <summary>목소리에 반응하는 이미지 (짚톡)가 있는지. 있을 때만 마이크를 켜요.</summary>
+        public bool HasTalk;
+        double lastVoice = -1e9;
+        readonly HashSet<string> talkIds = new HashSet<string>();
+
+        HashSet<string> HeldFor(SpriteVis sv)
+        {
+            if (!sv.Talking) return pressedIds;
+            talkIds.Clear(); foreach (var id in pressedIds) talkIds.Add(id);
+            talkIds.Add(TalkImage.Trigger);
+            return talkIds;
+        }
+
+        /// <summary>매 프레임: 지금 목소리가 들리는지. 말이 끝나도 이미지마다 정한 시간만큼은 더 말하는 모습으로 있어요.</summary>
+        public void Voice(bool talking, double now)
+        {
+            if (!HasTalk) return;
+            if (talking) lastVoice = now;
+            foreach (var sv in sprites)
+            {
+                if (!sv.Talk) continue;
+                bool on = talking || now - lastVoice < sv.Hold;
+                if (on == sv.Talking) continue;
+                sv.Talking = on;
+                sv.Rt.OnHeldChanged(HeldFor(sv), now, now);
+            }
         }
 
         public void ClearNotes() { foreach (var v in keys) if (v.Lane != null) v.Lane.Clear(); foreach (var v in subs) v.Lane.Clear(); }
@@ -2237,8 +2267,9 @@ namespace DMNoteKeyViewer.Core
                 if (PressVisible) return;
                 alpha *= 0.35f; // 편집 창에선 고를 수 있게 흐리게
             }
-            var tf = PressVisible ? rt.TfAt(now) : rt.IdleTarget.Tf;
-            var t = PressVisible ? rt.Current : rt.IdleTarget;
+            bool live = PressVisible || sv.Talking; // 짚톡은 편집 창에서도 말하면 바뀌어요 (감도를 맞춰 보게)
+            var tf = live ? rt.TfAt(now) : rt.IdleTarget.Tf;
+            var t = live ? rt.Current : rt.IdleTarget;
             object tex;
             if (t.Image == null || !sv.Tex.TryGetValue(t.Image, out tex)) return;
             Anim an;

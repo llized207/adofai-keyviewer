@@ -21,10 +21,10 @@ namespace DMNoteKeyViewer
     public sealed partial class EditorWindow
     {
         // ── 공통: 이미지 파일 고르기 → 프리셋에 넣고 (참조, 너비, 높이) ──
-        void PickImageFile(Action<string, int, int> done)
+        void PickImageFile(Action<string, int, int> done, string title = "이미지 선택")
         {
             if (FilePicker.IsOpen) return;
-            FilePicker.OpenFor(Main.PresetDir, Loc.T("이미지") + " (*.png;*.jpg;*.jpeg;*.gif;*.webp)\0*.png;*.jpg;*.jpeg;*.gif;*.webp\0" + Loc.T("모든 파일") + " (*.*)\0*.*\0\0", Loc.T("이미지 선택"), path =>
+            FilePicker.OpenFor(Main.PresetDir, Loc.T("이미지") + " (*.png;*.jpg;*.jpeg;*.gif;*.webp)\0*.png;*.jpg;*.jpeg;*.gif;*.webp\0" + Loc.T("모든 파일") + " (*.*)\0*.*\0\0", Loc.T(title), path =>
             {
                 byte[] data;
                 try { data = File.ReadAllBytes(path); }
@@ -260,6 +260,7 @@ namespace DMNoteKeyViewer
 
         string KeyNameById(string id)
         {
+            if (id == TalkImage.Trigger) return Loc.T("목소리");
             var root = ov.CurrentPreset.Root;
             var pos = J.Arr(J.Obj(root, "keyPositions"), Tab);
             var keys = J.Arr(J.Obj(root, "keys"), Tab);

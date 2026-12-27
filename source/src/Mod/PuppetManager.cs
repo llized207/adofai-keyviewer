@@ -110,7 +110,7 @@ namespace DMNoteKeyViewer
             float now = Time.unscaledTime; bool seen = false;
             foreach (var v in live.Values) if (now - v.LastUse < 1f) seen = true;
             FaceCam.Tick(live.Count > 0, seen);
-            Voice.Tick(live.Count > 0);
+            Voice.Puppet = live.Count > 0;
             foreach (var v in live.Values)
             {
                 if (now - v.LastUse > 0.5f || v.P == null || v.Ref == null) continue;
@@ -248,7 +248,7 @@ namespace DMNoteKeyViewer
             drop.Clear();
         }
 
-        public static void StopAll() { wanted.Clear(); Sweep(-1); FaceCam.Close(); Voice.Tick(false); }
+        public static void StopAll() { wanted.Clear(); Sweep(-1); FaceCam.Close(); Voice.Puppet = false; }
     }
 
     /// <summary>웹캠 얼굴 추적. 켠 사람의 컴퓨터 안에서만 계산하고, 영상은 저장하거나 보내지 않아요.</summary>
@@ -370,7 +370,12 @@ namespace DMNoteKeyViewer
     /// <summary>마이크 소리 크기 (입 움직이기). 소리는 저장하지 않고 크기만 재요.</summary>
     public static class Voice
     {
-        public static float Level;
+        public static float Level;      // 버츄얼 입 (0~1)
+        public static float Loud;       // 감도까지 곱한 소리 크기 (짚톡)
+        public static bool Puppet, Talk; // 누가 마이크를 쓰는지
+        static TalkGate gate;
+        public static bool Talking { get { return gate.Talking; } }
+        public static bool On { get { return !ReferenceEquals(clip, null); } }
         static AudioClip clip; static string dev; static float retry; static readonly float[] buf = new float[1024];
         static string[] names; static float namesAt = -100;
 
@@ -385,15 +390,23 @@ namespace DMNoteKeyViewer
             return names;
         }
 
-        public static void Tick(bool any)
+        /// <summary>매 프레임. 마이크는 쓰는 요소가 있고, 이 컴퓨터에서 켜 뒀을 때만 열어요.</summary>
+        public static void Tick()
         {
-            var s = Main.Settings; string want = string.IsNullOrEmpty(s.PuppetMicDev) ? null : s.PuppetMicDev;
-            if (!any || !s.PuppetMic || !Ok) { Stop(); return; }
+            try { Read(); }
+            catch (Exception e) { if (!failed) { failed = true; Main.Log("마이크 오류: " + e); } Stop(); }
+        }
+        static bool failed;
+
+        static void Read()
+        {
+            var s = Main.Settings; bool mouth = Puppet && s.PuppetMic, talk = Talk && s.TalkMic; string want = string.IsNullOrEmpty(s.PuppetMicDev) ? null : s.PuppetMicDev;
+            if (!mouth && !talk || !Ok) { Stop(); return; }
             if (clip != null && dev != want) Stop();
             float now = Time.unscaledTime;
             if (clip == null || !Microphone.IsRecording(dev))
             {
-                Level = 0;
+                Level = Loud = 0; gate.Feed(0);
                 if (now < retry) return;
                 retry = now + 3; Stop();
                 if (Names().Length == 0 || want != null && Array.IndexOf(names, want) < 0) return;
@@ -407,12 +420,14 @@ namespace DMNoteKeyViewer
             if (at < 0) at += n;
             if (at < 0 || !clip.GetData(buf, at)) return;
             float sum = 0; for (int i = 0; i < buf.Length; i++) sum += buf[i] * buf[i];
-            Level = Mathf.Clamp01((Mathf.Sqrt(sum / buf.Length) - .012f) * 9 * s.PuppetMicGain / 100f);
+            float rms = Mathf.Sqrt(sum / buf.Length), gain = s.PuppetMicGain / 100f;
+            Level = mouth ? Mathf.Clamp01((rms - .012f) * 9 * gain) : 0;
+            Loud = rms * gain; gate.Feed(Loud);
         }
 
-        static void Stop()
+        public static void Stop()
         {
-            Level = 0;
+            Level = Loud = 0; gate.Feed(0);
             if (clip == null) return;
             try { Microphone.End(dev); UnityEngine.Object.Destroy(clip); } catch (Exception) { }
             clip = null;

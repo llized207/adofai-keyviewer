@@ -72,7 +72,7 @@ namespace DMNoteKeyViewer
             if (!string.IsNullOrEmpty(ln)) return ln;
             if (kind == 1) return StatsTracker.Label(J.Str(el, "statType", "kps"));
             if (kind == 2 && TextStyle(el as Dictionary<string, object>) != null) return TextName(TextStyle(el as Dictionary<string, object>));
-            if (kind == 2) return Loc.F("이미지 {0}", i + 1);
+            if (kind == 2) return Loc.F(TalkImage.On(el) ? "짚톡 {0}" : "이미지 {0}", i + 1);
             if (kind == 3 && CamRef.IsVideo(el))
             {
                 string vf = VideoName(el);
@@ -476,7 +476,7 @@ namespace DMNoteKeyViewer
                     }
                 case 4: // 추가
                     {
-                        var opts = Opts("키 추가", "key", "KPS 칸 추가", "stat", "그래프 추가", "graph", "노브 추가", "knob", "커서 트래커 추가", "cursor", "텍스트 추가", "text", "이미지 추가 (파일 고르기)", "sprite", "그림 그리기", "draw", "캠 추가", "cam", "영상 추가 (파일 고르기)", "video", "모니터 화면 추가", "monitor");
+                        var opts = Opts("키 추가", "key", "KPS 칸 추가", "stat", "그래프 추가", "graph", "노브 추가", "knob", "커서 트래커 추가", "cursor", "텍스트 추가", "text", "이미지 추가 (파일 고르기)", "sprite", "짚톡 추가 (말하면 바뀌는 이미지)", "talk", "그림 그리기", "draw", "캠 추가", "cam", "영상 추가 (파일 고르기)", "video", "모니터 화면 추가", "monitor");
                         if (settings.Experimental) opts.Add(new KeyValuePair<string, string>("버츄얼 추가 (파일 고르기)", "puppet"));
                         float h = (opts.Count * 28 + 8) * K, w = 230 * K;
                         float cx = viewX + canvasRect.width / 2 / Z, cy = viewY + (BarY - TitleH) * K / 2 / Z;
@@ -486,6 +486,7 @@ namespace DMNoteKeyViewer
                             else if (v == "stat") AddStat(cx, cy);
                             else if (v == "cam") AddCam(cx, cy);
                             else if (v == "video") AddVideo(cx, cy);
+                            else if (v == "talk") AddTalk(cx, cy);
                             else if (v == "monitor") AddMonitor(cx, cy);
                             else if (v == "puppet") AddPuppet(cx, cy);
                             else if (v == "draw") OpenPaintNew(cx, cy);
