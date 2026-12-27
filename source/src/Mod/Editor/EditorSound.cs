@@ -80,7 +80,7 @@ namespace DMNoteKeyViewer
                     if (at >= 0) Ui.Fill(new Rect(area.x + area.width * Mathf.Clamp01(at / total) - 0.75f * K, area.y, 1.5f * K, area.height), Color.white);
                 }
                 float ax = wx + ww * ta, bx = wx + ww * tb;
-                Handle(e, el, 1, ax - 8, wy, a, b, total); Handle(e, el, 2, bx, wy, a, b, total);
+                Handle(e, el, 1, ax, wy, a, b, total); Handle(e, el, 2, bx, wy, a, b, total);
                 bool cut = a > 0 || b < total; float iy = wy + WaveH;
                 var reset = Ui.R(x + cw - 10 - 58, iy + 4, 58, 20);
                 Ui.TextShrink(Ui.R(x + 10, iy + 1, cw - 20 - (cut ? 64 : 0), 25), Loc.F("{0} ~ {1}초 (길이 {2}초)", Sec(a), Sec(b), Sec(b - a)), 11.5f, 8.5f, Ui.Dim, TextAnchor.MiddleLeft);
@@ -96,11 +96,13 @@ namespace DMNoteKeyViewer
 
         void Handle(Event e, Dictionary<string, object> el, int which, float hx, float hy, float a, float b, float total)
         {
-            var r = Ui.R(hx, hy, 8, WaveH); bool hot = cutDrag == which || cutDrag == 0 && !Ui.Blocked && Ui.Hover(r);
-            Ui.Box(r, hot ? Ui.Hex("#a78bfa") : Ui.Accent, 3);
-            Ui.Fill(Ui.R(hx + 3.25f, hy + WaveH / 2 - 8, 1.5f, 16), new Color(1, 1, 1, 0.85f));
-            if (Ui.Blocked || cutDrag != 0 || e.type != EventType.MouseDown || e.button != 0) return;
-            if (!Ui.R(which == 1 ? hx - 4 : hx - 2, hy, 14, WaveH).Contains(e.mousePosition)) return; // 조금 넓게 잡아요
+            // 얇은 선이 정확히 자르는 자리. 잡는 손잡이는 잘리는 쪽 아래에 작게 둬서 파형을 안 가려요
+            var hit = Ui.R(which == 1 ? hx - 11 : hx - 3, hy, 14, WaveH);
+            bool hot = cutDrag == which || cutDrag == 0 && !Ui.Blocked && Ui.Hover(hit); var c = hot ? Color.white : Ui.Hex("#c4b5fd");
+            Ui.Box(Ui.R(which == 1 ? hx - 8 : hx, hy + WaveH - 20, 8, 20), hot ? Ui.Hex("#a78bfa") : Ui.Accent, 3);
+            float px = Mathf.Max(1, Mathf.Round(K));
+            Ui.Fill(new Rect(Mathf.Round(Ui.R(hx, 0, 0, 0).x - px / 2), Ui.R(0, hy, 0, 0).y, px, WaveH * K), c);
+            if (Ui.Blocked || cutDrag != 0 || e.type != EventType.MouseDown || e.button != 0 || !hit.Contains(e.mousePosition)) return;
             CommitEditIfAny();
             cutDrag = which; cutEl = el; cutA = a; cutB = b; cutPerPx = total / ((SubWidth() - 20 - 24) * K);
             cutMouse = GUIUtility.GUIToScreenPoint(e.mousePosition).x;
