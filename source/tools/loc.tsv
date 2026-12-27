@@ -1023,3 +1023,12 @@ Ctrl+클릭: 모서리 고르기	Ctrl+click: pick corners	Ctrl+点击：选择�
 이제 말할 때 이미지를 골라 주세요	Now choose the image for when you speak	现在请选择说话时的图片	次は話している時の画像を選んでください
 마이크에 말하면 이미지가 바뀌어요	Speak into the mic and the image changes	对着麦克风说话，图片就会切换	マイクに話すと画像が変わります
 마이크를 켜면 말할 때 이미지가 바뀌어요	Turn on the microphone to make the image change when you speak	开启麦克风后，说话时图片会切换	マイクをオンにすると、話した時に画像が変わります
+외곽선 추가	Add outline	添加描边	縁取りを追加
+외곽선은 {0}개까지 추가할 수 있어요	You can add up to {0} outlines	最多可添加 {0} 条描边	縁取りは{0}本まで追加できます
+외곽선을 추가했어요. 원래 외곽선 위에 그려져요	Outline added. It is drawn on top of the original one	已添加描边，会绘制在原描边之上	縁取りを追加しました。元の縁取りの上に描かれます
+눌렀을 때 외곽선 따로	Own outlines when pressed	按下时单独设置描边	押した時の縁取りを別に
+외곽선 누르기 전과 같게	Same outlines as unpressed	描边与按下前相同	縁取りを押す前と同じに
+추가 외곽선 {0}	Extra outline {0}	附加描边 {0}	追加の縁取り {0}
+바깥으로	Outward	向外	外側へ
+이 외곽선	This outline	此描边	この縁取り
+정하기	Set	设置	設定

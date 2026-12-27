@@ -861,6 +861,23 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       string tkOff = TalkImage.On(tkE2) + " " + new Scene(tkP2, "4key", 1f, new SizeGfx(), new BakeCache(), 0f).HasTalk; TalkImage.Set(tkE2, true); Eq("talk off/on", tkOff + " " + (J.Str(TalkImage.Pose(tkE2),"imageOverride") == tkC) + " " + (tkP2.ResolveImage(tkC) != null) + " " + J.Arr(tkE2,"poses").Count, "False False True True 1");
       var tkG = new TalkGate(); Eq("talk gate", tkG.Feed(.015f) + " " + tkG.Feed(.021f) + " " + tkG.Feed(.015f) + " " + tkG.Feed(.011f) + " " + TalkGate.Meter(0) + " " + TalkGate.Meter(2), "False True True False 0 1");
     }
+    { // 추가 외곽선: 원래 것 위에
+      Func<string,bool,float,string> xlB = (xlJ,xlAct,xlSc) => { var xlP = Preset.Load("{\"keys\":{\"4key\":[\"A\"]},\"keyPositions\":{\"4key\":[{\"dx\":0,\"dy\":0,\"width\":40,\"height\":40,\"borderRadius\":0,\"backgroundColor\":\"#0000ff\",\"borderWidth\":4,\"borderColor\":\"#ffffff\",\"shadow\":{\"enabled\":false}," + xlJ + "}]}}");
+        var xlK = xlP.BuildTab("4key").Keys[0]; var xlR = KeyBaker.Bake(KeyStyle.Resolve(xlK, xlAct, xlP), 40, 40, xlSc, null); var xlO = new System.Text.StringBuilder(); char xlL = ' ';
+        for (float xlX = -8; xlX < 20; xlX++) { int xlPx = (int)Math.Floor((xlX + .5f + xlR.PadX) * xlSc), xlPy = (int)((20.5f + xlR.PadY) * xlSc); var xlQ = xlPx < 0 ? default(PRGBA) : xlR.Canvas.At(xlPx, xlPy);
+          char xlC = xlQ.A < .01f ? '.' : xlQ.A < .99f ? '?' : xlQ.R > .9f && xlQ.G > .9f ? 'W' : xlQ.R > .9f ? 'R' : xlQ.G > .9f ? 'G' : xlQ.B > .9f ? 'B' : 'K'; xlO.Append(xlC); } return xlO.ToString(); };
+      Eq("line none", xlB("\"x\":1",false,1), "........WWWWBBBBBBBBBBBBBBBB");
+      Eq("line on top", xlB("\"extraBorders\":[{\"width\":2,\"out\":0,\"color\":\"#ff0000\"}]",false,1), "........RRWWBBBBBBBBBBBBBBBB");
+      Eq("line order", xlB("\"extraBorders\":[{\"width\":6,\"out\":2,\"color\":\"#ff0000\"},{\"width\":2,\"out\":-1,\"color\":\"#00ff00\"}]",false,2), "......RRRGGRBBBBBBBBBBBBBBBB");
+      Eq("line inside", xlB("\"extraBorders\":[{\"width\":3,\"out\":-6,\"color\":\"#00ff00\"}]",false,1), "........WWWWBBGGGBBBBBBBBBBB");
+      string xlE = "\"extraBorders\":[{\"width\":2,\"out\":2,\"color\":\"#ff0000\"}],\"activeBackgroundColor\":\"#0000ff\",\"activeShadow\":{\"enabled\":false}";
+      Eq("line press same", xlB(xlE,true,1), "......RRWWWWBBBBBBBBBBBBBBBB"); Eq("line press own", xlB(xlE + ",\"activeExtraBorders\":[]",true,1), "........WWWWBBBBBBBBBBBBBBBB");
+      Eq("line pixel", xlB("\"pixelSize\":2,\"extraBorders\":[{\"width\":2,\"out\":2,\"color\":\"#ff0000\"},{\"width\":2,\"out\":-2,\"color\":\"#00ff00\"}]",false,1), "......RRWWGGBBBBBBBBBBBBBBBB");
+      var xlI = new Canvas(20,20); for (int xlY=0;xlY<20;xlY++) for (int xlX2=0;xlX2<20;xlX2++) xlI.Set(xlX2,xlY,new PRGBA(0,0,1,1));
+      var xlA = ImageAdjust.Parse((Dictionary<string,object>)Json.Parse("{\"imageOutlineWidth\":3,\"extraBorders\":[{\"width\":2,\"out\":2,\"color\":\"#ff0000\"},{\"width\":2,\"out\":-4,\"color\":\"#00ff00\"}]}")); var xlS = xlA.Surround(xlI,1,1); string xlT = "";
+      for (int xlX3=0;xlX3<14;xlX3++) { var xlQ2 = xlS.At(xlX3, xlS.H/2); xlT += xlQ2.A < .01f ? '.' : xlQ2.A < .99f ? '?' : xlQ2.R > .9f && xlQ2.G > .9f ? 'W' : xlQ2.R > .9f ? 'R' : xlQ2.G > .9f ? 'G' : 'B'; }
+      Eq("line image", xlT + " " + xlS.W + " " + string.Join(",", xlA.Pads(1,1)), ".RRWWWBGGBBBBB 32 6,6,6,6");
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

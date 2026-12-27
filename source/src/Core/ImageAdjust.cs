@@ -20,7 +20,8 @@ namespace DMNoteKeyViewer.Core
         public RGBA OutlineColor = RGBA.White;
         public Gradient OutlineGradient;                       // 있으면 단색 대신
         public ShadowSpec Shadow;                              // 그림 모양 그대로의 그림자 (imageShadow). 외곽선까지 포함한 모양이에요
-        string outlineKey = "", shadowKey = "";
+        public ExtraLine[] Lines = new ExtraLine[0];           // 원래 외곽선 위에 겹치는 외곽선들
+        string outlineKey = "", shadowKey = "", linesKey = "";
 
         public static ImageAdjust Parse(Dictionary<string, object> el)
         {
@@ -43,6 +44,8 @@ namespace DMNoteKeyViewer.Core
                 if (g != null && g.Stops.Count >= 2) a.OutlineGradient = g;
                 a.outlineKey = PaintKey(a.OutlineColor, a.OutlineGradient);
             }
+            a.Lines = ExtraLine.Parse(J.Raw(el, ExtraLine.Name));
+            foreach (var l in a.Lines) a.linesKey += string.Format(CultureInfo.InvariantCulture, "+{0:0.##},{1:0.##},{2}", l.Width, l.Out, PaintKey(l.Paint.Solid, l.Paint.Grad));
             bool sp; var sh = KeyStyle.ParseShadow(J.Raw(el, "imageShadow"), out sp);
             if (sh != null && (sh.Gradient != null || sh.Color.A > 0))
             {
@@ -61,17 +64,23 @@ namespace DMNoteKeyViewer.Core
         }
 
         /// <summary>그림 바깥에 뭔가 두르는지 (외곽선·그림자). 그러면 텍스처가 그림보다 커져요.</summary>
-        public bool Around { get { return OutlineW > 0 || Shadow != null; } }
+        public bool Around { get { return OutlineW > 0 || Shadow != null || Lines.Length > 0; } }
 
         /// <summary>텍스처가 그림보다 커지는 만큼 (왼·위·오른·아래, 텍스처 픽셀). kx, ky = 보이는 1px이 텍스처로 몇 픽셀인지.</summary>
         public int[] Pads(float kx, float ky)
         {
-            int ox = OutlineW > 0 ? (int)Math.Ceiling(OutlineW * kx) + 1 : 0, oy = OutlineW > 0 ? (int)Math.Ceiling(OutlineW * ky) + 1 : 0;
+            int ox = LinePad(kx), oy = LinePad(ky);
             var p = new[] { ox, oy, ox, oy };
             if (Shadow == null) return p;
             var s = ShadowPads(kx, ky);
             for (int i = 0; i < 4; i++) p[i] += s[i];
             return p;
+        }
+
+        int LinePad(float k)
+        {
+            float o = Lines.Length > 0 ? OutlineW + ExtraLine.Reach(Lines) : OutlineW;
+            return OutlineW > 0 || Lines.Length > 0 ? (int)Math.Ceiling(o * k) + 1 : 0;
         }
 
         int[] ShadowPads(float kx, float ky)
@@ -85,7 +94,9 @@ namespace DMNoteKeyViewer.Core
         /// <summary>외곽선 → 그림자 순서로 두른 새 캔버스. 크기는 Pads만큼 커져요.</summary>
         public Canvas Surround(Canvas c, float kx, float ky)
         {
+            var pic = c;
             if (OutlineW > 0) c = Outline(c, OutlineW * kx, OutlineW * ky, (int)Math.Ceiling(OutlineW * kx) + 1, (int)Math.Ceiling(OutlineW * ky) + 1);
+            if (Lines.Length > 0) c = Stack(pic, c, kx, ky);
             return Shadow != null ? DropShadow(c, kx, ky) : c;
         }
 
@@ -93,6 +104,7 @@ namespace DMNoteKeyViewer.Core
         public string AroundKey(float kx, float ky)
         {
             string k = OutlineKey(OutlineW * kx, OutlineW * ky);
+            if (Lines.Length > 0) k += string.Format(CultureInfo.InvariantCulture, "|xl{0:0.###},{1:0.###},{2:0.##}{3}", kx, ky, OutlineW, linesKey);
             if (Shadow != null) k += string.Format(CultureInfo.InvariantCulture, "|sh{0:0.##},{1:0.##},{2:0.##},{3:0.##},{4}", Shadow.OffsetX * kx, Shadow.OffsetY * ky, Shadow.Blur * kx, Shadow.Blur * ky, shadowKey);
             return k;
         }
@@ -288,6 +300,49 @@ namespace DMNoteKeyViewer.Core
                 }
             }
             });
+            return c;
+        }
+
+        /// <summary>
+        /// 추가 외곽선: 원래 외곽선까지 그린 것(under) 위에 그림(pic) 모양을 따라가는 띠를 차례로 얹어요.
+        /// 그림 가장자리에서 안팎으로 잰 거리를 써서, 그림 안쪽으로 들어오는 띠도 그릴 수 있어요.
+        /// </summary>
+        Canvas Stack(Canvas pic, Canvas under, float kx, float ky)
+        {
+            int padX = LinePad(kx), padY = LinePad(ky), w = pic.W + padX * 2, h = pic.H + padY * 2;
+            int ux = (w - under.W) / 2, uy = (h - under.H) / 2;
+            var a = new float[w * h]; var b = new float[w * h];
+            for (int i = 0; i < b.Length; i++) b[i] = 1;
+            for (int y = 0; y < pic.H; y++)
+                for (int x = 0; x < pic.W; x++)
+                {
+                    float q = pic.Px[(y * pic.W + x) * 4 + 3]; int i = (y + padY) * w + x + padX;
+                    a[i] = q; b[i] = 1 - Math.Min(1, q / 0.6f); // 살짝 비치는 그림 속도 안쪽으로 봐요. 바깥 거리는 원래 외곽선과 똑같이 재야 틈이 안 생겨요
+                }
+            float ratio = ky > 0 ? kx / ky : 1, deep = Math.Max(0, ExtraLine.Deep(Lines) - OutlineW) * kx;
+            var dOut = DistanceField.Outside(a, w, h, ratio, (OutlineW + ExtraLine.Reach(Lines)) * kx + 2);
+            var dIn = DistanceField.Outside(b, w, h, ratio, deep + 2);
+            foreach (var l in Lines) if (l.Paint.Grad != null) l.Paint.Grad.T(0, 0, w, h); // 각도 계산을 미리
+            var c = new Canvas(w, h);
+            Work.Rows(h, w * 3, (r0, r1) =>
+            {
+                for (int y = r0; y < r1; y++)
+                    for (int x = 0, i = y * w; x < w; x++, i++)
+                    {
+                        int sx = x - ux, sy = y - uy;
+                        var v = sx >= 0 && sy >= 0 && sx < under.W && sy < under.H ? under.At(sx, sy) : default(PRGBA);
+                        float s = a[i] >= 1 || dIn[i] > 1.2f && a[i] > 0 ? -dIn[i] : dOut[i], k = Clamp(OutlineW * kx + 0.5f - s);
+                        foreach (var l in Lines)
+                        {
+                            float o = Clamp((OutlineW + l.Out) * kx + 0.5f - s); if (o <= 0) continue;
+                            float n = Clamp((OutlineW - l.Depth) * kx + 0.5f - s);
+                            if (o > n) v = ExtraLine.Lay(v, l.Paint.At(x + 0.5f, y + 0.5f, w, h), o, n, k);
+                            k = Math.Max(k, o);
+                        }
+                        c.Set(x, y, v);
+                    }
+            });
+            if (!ReferenceEquals(under, pic)) under.Release();
             return c;
         }
 

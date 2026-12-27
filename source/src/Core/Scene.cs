@@ -301,6 +301,7 @@ namespace DMNoteKeyViewer.Core
             public float Alpha = 1;                  // 전체 불투명도
             public RGBA BorderColor = RGBA.White;
             public Gradient BorderGradient;          // 있으면 외곽선을 그라데이션으로
+            public ExtraLine[] Lines;                // 그 위에 겹치는 외곽선들
             public ShadowSpec Shadow;
             public CamPart ShadowOnly, BodyOnly;
             public object DrawCache;                 // 그리는 쪽이 계산해 둔 모양
@@ -943,6 +944,7 @@ namespace DMNoteKeyViewer.Core
                     };
                     var cbg = Gradient.Parse(J.Raw(raw, "borderGradient"));
                     if (cbg != null && cbg.Stops.Count >= 2) cv.BorderGradient = cbg;
+                    cv.Lines = ExtraLine.Parse(J.Raw(raw, ExtraLine.Name));
                     bool shSpec;
                     cv.Shadow = KeyStyle.ParseShadow(J.Raw(raw, "shadow"), out shSpec);
                     if (cv.CropL + cv.CropR > 0.95f) cv.CropR = 0.95f - cv.CropL;
@@ -1422,7 +1424,7 @@ namespace DMNoteKeyViewer.Core
                 }
             foreach (var cv in cams)
             {
-                float pad = cv.BorderW + (cv.Shadow != null ? cv.Shadow.Blur + Math.Max(Math.Abs(cv.Shadow.OffsetX), Math.Abs(cv.Shadow.OffsetY)) : 0);
+                float pad = Math.Max(cv.BorderW, ExtraLine.Reach(cv.Lines)) + (cv.Shadow != null ? cv.Shadow.Blur + Math.Max(Math.Abs(cv.Shadow.OffsetX), Math.Abs(cv.Shadow.OffsetY)) : 0);
                 GrowRotated(grow, cv.X - pad, cv.Y - pad, cv.W + 2 * pad, cv.H + 2 * pad, cv.Rotation, cv.X + cv.W / 2f, cv.Y + cv.H / 2f);
             }
             foreach (var sv in sprites)

@@ -25,7 +25,7 @@ namespace DMNoteKeyViewer
         /// 상자 (0,0)~(w,h)의 둥근 테두리 점들 (시계 방향), d만큼 바깥(음수면 안쪽)으로.
         /// 점 개수는 d와 상관없이 같아요 (띠를 이어 그리려고).
         /// </summary>
-        static void Rounded(List<Vector2> o, float w, float h, float r, float d)
+        static void Rounded(List<Vector2> o, float w, float h, float r, float d, float segR = -1)
         {
             o.Clear();
             float rin = Mathf.Clamp(r, 0, Mathf.Min(w, h) / 2);
@@ -33,7 +33,7 @@ namespace DMNoteKeyViewer
             Vector2[] cs = { new Vector2(w - rin, rin), new Vector2(w - rin, h - rin), new Vector2(rin, h - rin), new Vector2(rin, rin) };
             Vector2[] sharp = { new Vector2(w + d, -d), new Vector2(w + d, h + d), new Vector2(-d, h + d), new Vector2(-d, -d) };
             float[] a0 = { -90, 0, 90, 180 };
-            int seg = Mathf.Clamp(Mathf.CeilToInt((rin + 8f) / 2f), 4, 16);
+            int seg = Mathf.Clamp(Mathf.CeilToInt(((segR >= 0 ? segR : rin) + 8f) / 2f), 4, 16);
             for (int k = 0; k < 4; k++)
                 for (int i = 0; i <= seg; i++)
                 {
@@ -256,6 +256,32 @@ namespace DMNoteKeyViewer
                 if (bw > 2 * F) Ring(white, c2, b, bc, bc, false, clip);
                 Ring(white, c2, d2, bc, bc0, false, clip);
             }
+
+            // 추가 외곽선: 원래 것 위에 차례로
+            if (st.Lines != null) foreach (var l in st.Lines) ExtraRing(white, l, w, h, r, s, opacity, clip);
+        }
+
+        static void ExtraRing(Texture white, ExtraLine l, float w, float h, float r, float s, float opacity, Rect clip)
+        {
+            const float F = 0.5f;
+            float half = Mathf.Min(w, h) / 2, outer = l.Out * s, inner = Mathf.Max(-l.Depth * s, -half + F);
+            if (outer - inner < 0.01f) return;
+            tGrad = l.Paint.Grad; tOpacity = opacity;
+            var q = l.Paint.Solid; var c = new Color(q.R, q.G, q.B, q.A * opacity); var c0 = new Color(c.r, c.g, c.b, 0);
+            List<Vector2> a = ringA, b = ringB, c2 = ringC, d2 = ringD;
+            Grown(a, w, h, r, outer, F); Grown(b, w, h, r, outer, -F); Grown(c2, w, h, r, inner, F); Grown(d2, w, h, r, inner, -F);
+            bool g = tGrad != null, mid = outer - inner > 2 * F;
+            if (g) { RingG(white, b, a, 1f, 0f, clip); if (mid) RingG(white, c2, b, 1f, 1f, clip); RingG(white, c2, d2, 1f, 0f, clip); }
+            else { Ring(white, b, a, c, c0, false, clip); if (mid) Ring(white, c2, b, c, c, false, clip); Ring(white, c2, d2, c, c0, false, clip); }
+        }
+
+        /// <summary>상자를 g만큼 키운 둥근 테두리에서 d만큼 바깥의 점들. 각진 상자는 키워도 각지게.</summary>
+        static void Grown(List<Vector2> o, float w, float h, float r, float g, float d)
+        {
+            r = Mathf.Min(r, Mathf.Min(w, h) / 2);
+            // 모서리 점 개수는 네 테두리가 같아야 띠가 이어져서, 키우기 전 반지름으로 정해요
+            Rounded(o, w + 2 * g, h + 2 * g, r > 0 ? Mathf.Max(0, r + g) : 0, d, r);
+            for (int i = 0; i < o.Count; i++) o[i] = new Vector2(o[i].x - g, o[i].y - g);
         }
 
         /// <summary>두 테두리 사이 띠 (안쪽 색 → 바깥 색).</summary>

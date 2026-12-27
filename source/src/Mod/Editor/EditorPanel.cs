@@ -191,7 +191,7 @@ namespace DMNoteKeyViewer
         /// <summary>카운터 설정 쓰는 곳: 눌림 상태면 counter.active.</summary>
         Dictionary<string, object> CounterW(Dictionary<string, object> el) { return TextAct ? Sub(Sub(el, "counter"), "active") : Sub(el, "counter"); }
 
-        static readonly string[] LookKeys = { "activeBackgroundColor", "activeBackgroundGradient", "activeBorderColor", "activeBorderGradient", "activeBorderWidth", "activeBorderRadius", "activePixelSize", "activeShadow" };
+        static readonly string[] LookKeys = { "activeBackgroundColor", "activeBackgroundGradient", "activeBorderColor", "activeBorderGradient", "activeBorderWidth", "activeBorderRadius", "activePixelSize", "activeShadow", "activeExtraBorders" };
         static bool AnyOf(Dictionary<string, object> el, string[] keys) { foreach (var n in keys) if (J.Raw(el, n) != null) return true; return false; }
 
         Row Tog(string label, string key, bool def, Dictionary<string, object> el)
@@ -375,6 +375,7 @@ namespace DMNoteKeyViewer
                     Click = () => { CloseSub(); foreach (var n in LookKeys) el.Remove(n); Changed(); Toast("누르기 전 모양을 그대로 써요 (이미지는 그대로)"); },
                 });
             cards.Add(look);
+            LineCards(cards, el, !stat, "borderWidth", 1, "borderColor", "borderGradient");
             if (!stat) cards.Add(JudgeCard(el));
 
             var sh = new CardDef();
@@ -511,6 +512,7 @@ namespace DMNoteKeyViewer
             PixelRows(look, el);
             look.Rows.Add(SubBtn("커스텀 이미지", SubPop.Image));
             cards.Add(look);
+            LineCards(cards, el, false, "borderWidth", 1, "borderColor", "borderGradient");
         }
 
         void BuildKnobCards(List<CardDef> cards, Dictionary<string, object> el)
@@ -540,6 +542,7 @@ namespace DMNoteKeyViewer
             look.Rows.Add(rr);
             look.Rows.Add(SubBtn("커스텀 이미지", SubPop.Image));
             cards.Add(look);
+            LineCards(cards, el, true, "borderWidth", 1, "borderColor", "borderGradient");
         }
 
         void BuildCursorCards(List<CardDef> cards, Dictionary<string, object> el)
@@ -582,6 +585,7 @@ namespace DMNoteKeyViewer
             look.Rows.Add(Num("br", "라운딩", "borderRadius", 4, "px", el, 0, 500));
             PixelRows(look, el);
             cards.Add(look);
+            LineCards(cards, el, false, "borderWidth", 1, "borderColor", "borderGradient");
         }
 
         /// <summary>화면 위치 + 모니터 비율이면 높이를 모니터 비율에 맞춰요.</summary>
@@ -781,6 +785,7 @@ namespace DMNoteKeyViewer
                 Acc = _ => new CAcc(el, "borderColor", "borderGradient", RGBA.White, null, null, null),
             });
             cards.Add(g);
+            LineCards(cards, el, false, "borderWidth", 0, "borderColor", "borderGradient");
             cards.Add(DropCard(el, "shadow", "csh"));
         }
 
@@ -861,6 +866,7 @@ namespace DMNoteKeyViewer
                 Acc = _ => new CAcc(el, "imageOutlineColor", "imageOutlineGradient", RGBA.White, null, null, null),
             });
             cards.Add(o);
+            LineCards(cards, el, false, "imageOutlineWidth", 0, "imageOutlineColor", "imageOutlineGradient");
             cards.Add(DropCard(el, "imageShadow", "ish")); // 그림 모양을 따라가는 그림자
         }
 

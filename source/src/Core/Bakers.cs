@@ -30,6 +30,8 @@ namespace DMNoteKeyViewer.Core
             float pad = 1f / scale * 2f;
             if (f.Shadow != null)
                 pad += Math.Max(Math.Abs(f.Shadow.OffsetX), Math.Abs(f.Shadow.OffsetY)) + f.Shadow.Blur * 1.5f;
+            var lines = f.Lines; float reach = ExtraLine.Reach(lines), deep = Math.Min(ExtraLine.Deep(lines), Math.Min(w, h) / 2f);
+            pad = Math.Max(pad, reach + 2f / scale);
             pad = (float)Math.Ceiling(pad * scale - 0.001f) / scale; // 키 모서리가 텍스처 픽셀에 딱 맞게 (화면에서 안 번지게)
             int cw = (int)Math.Ceiling((w + pad * 2) * scale);
             int ch = (int)Math.Ceiling((h + pad * 2) * scale);
@@ -49,7 +51,7 @@ namespace DMNoteKeyViewer.Core
             if (place != null) { cv.Fine = true; if (part != 1) layer = place.Layer(image, cw, ch, scale, pad); if (layer == null) image = place.Fit(image, scale); }
 
             // 가장자리·모서리에서 떨어진 안쪽은 덮임이 늘 1이라 거리 계산을 건너뛰어요 (결과는 같아요)
-            float one = 1f / scale, corner = Math.Max(r, bw + ir) + one, edge1 = bw + one;
+            float one = 1f / scale, corner = Math.Max(Math.Max(r, deep), bw + ir) + one, edge1 = Math.Max(bw, deep) + one, far = one + reach;
             bool solidBg = f.Background != null && f.Background.Grad == null;
             var bgc = solidBg ? PRGBA.From(f.Background.Solid) : default(PRGBA);
             bool noShadow = f.Shadow == null || part == 2;
@@ -93,7 +95,7 @@ namespace DMNoteKeyViewer.Core
                         }
                         continue;
                     }
-                    if (noShadow && (x < -one || y < -one || x > w + one || y > h + one)) continue; // 상자 밖 (그림자 없음)
+                    if (noShadow && (x < -far || y < -far || x > w + far || y > h + far)) continue; // 상자 밖 (그림자 없음)
                     float dOuter = Sdf.RoundRect(x, y, 0, 0, w, h, r) * scale;
                     float covOuter = Sdf.Cov(dOuter);
 
@@ -104,7 +106,7 @@ namespace DMNoteKeyViewer.Core
                         float sc = Sdf.Blurred(ds, f.Shadow.Blur * 0.5f * scale) * (1f - covOuter);
                         if (sc > 0) cv.Over(px, py, f.Shadow.Gradient != null ? f.Shadow.At(x - f.Shadow.OffsetX, y - f.Shadow.OffsetY, w, h) : PRGBA.From(f.Shadow.Color), sc);
                     }
-                    if (covOuter <= 0 || part == 1) continue;
+                    if (part == 1 || covOuter <= 0 && lines.Length == 0) continue;
 
                     float covInner = bw > 0
                         ? Sdf.Cov(Sdf.RoundRect(x, y, bw, bw, iw, ih, ir) * scale)
@@ -132,12 +134,73 @@ namespace DMNoteKeyViewer.Core
                     face = face.Scale(covInner);
                     float band = bw > 0 ? covOuter - covInner : 0;
                     if (band > 0) { var c = f.Border.At(x, y, w, h).Scale(band); face = new PRGBA(face.R + c.R, face.G + c.G, face.B + c.B, face.A + c.A); }
+
+                    // 5. 추가 외곽선: 원래 것 위에 차례로
+                    if (lines.Length > 0)
+                    {
+                        float k = covOuter;
+                        foreach (var l in lines)
+                        {
+                            float o = LineCov(x, y, w, h, r, l.Out, scale); if (o <= 0) continue;
+                            float n = LineCov(x, y, w, h, r, -l.Depth, scale);
+                            if (o > n) face = ExtraLine.Lay(face, l.Paint.At(x, y, w, h), o, n, k);
+                            k = Math.Max(k, o);
+                        }
+                    }
                     cv.Over(px, py, face, 1f);
                 }
             }
             });
             if (layer != null) layer.Release();
             return new Baked { Canvas = cv, Scale = scale, PadX = pad, PadY = pad };
+        }
+
+        /// <summary>키 상자를 g만큼 키운 (음수면 줄인) 둥근 사각형이 이 픽셀을 덮는 비율. 각진 키는 키워도 각지게.</summary>
+        static float LineCov(float x, float y, float w, float h, float r, float g, float scale)
+        {
+            if (w + g * 2 <= 0 || h + g * 2 <= 0) return 0;
+            return Sdf.Cov(Sdf.RoundRect(x, y, -g, -g, w + g * 2, h + g * 2, r > 0 ? Math.Max(0, r + g) : 0) * scale);
+        }
+
+        /// <summary>픽셀 모양의 추가 외곽선: 칸마다 얹을 색 (없으면 투명). 칸의 깊이는 테두리와 같은 방식으로 세요 (0 = 맨 바깥 칸, -1 = 바로 바깥).</summary>
+        static PRGBA[] LineCells(FaceStyle f, PixelMask m, float w, float h, int gx0, int gy0, int gw, int gh)
+        {
+            int lo = 0, hi = 0; var at = new int[f.Lines.Length]; var n = new int[f.Lines.Length];
+            for (int i = 0; i < at.Length; i++)
+            {
+                at[i] = -(int)Math.Round(f.Lines[i].Out / f.Pixel); n[i] = Math.Max(1, (int)Math.Round(f.Lines[i].Width / f.Pixel));
+                lo = Math.Min(lo, at[i]); hi = Math.Max(hi, at[i] + n[i]);
+            }
+            const int In = 100000, Off = -100000; var d = new int[gw * gh];
+            for (int j = 0; j < gh; j++) for (int i = 0; i < gw; i++) d[j * gw + i] = m.Body(gx0 + i, gy0 + j) ? In : Off;
+            Func<int, int, int> get = (i, j) => i < 0 || j < 0 || i >= gw || j >= gh ? Off : d[j * gw + i];
+            var add = new System.Collections.Generic.List<int>(); bool square = f.Radius <= 0;
+            for (int k = lo; k < hi; k++)
+            {
+                bool outside = k < 0; int v = outside ? lo - k - 1 : k; // 바깥은 -1부터 lo까지, 안쪽은 0부터
+                add.Clear();
+                for (int j = 0; j < gh; j++)
+                    for (int i = 0; i < gw; i++)
+                    {
+                        int q = get(i, j); if (q != (outside ? Off : In)) continue;
+                        bool hit = false;
+                        for (int b = -1; b <= 1 && !hit; b++)
+                            for (int a = -1; a <= 1 && !hit; a++)
+                                if ((a == 0) != (b == 0) || outside && square && a != 0 && b != 0) hit = get(i + a, j + b) != q;
+                        if (hit) add.Add(j * gw + i);
+                    }
+                foreach (int i in add) d[i] = v;
+            }
+            var o = new PRGBA[gw * gh];
+            for (int j = 0; j < gh; j++)
+                for (int i = 0; i < gw; i++)
+                    for (int l = 0; l < at.Length; l++)
+                    {
+                        int q = d[j * gw + i]; if (q < at[l] || q >= at[l] + n[l]) continue;
+                        var c = f.Lines[l].Paint.At((gx0 + i + 0.5f) * m.Cw, (gy0 + j + 0.5f) * m.Ch, w, h); var u = o[j * gw + i].Scale(1 - c.A);
+                        o[j * gw + i] = new PRGBA(c.R + u.R, c.G + u.G, c.B + u.B, c.A + u.A);
+                    }
+            return o;
         }
 
         /// <summary>픽셀 모양: 모서리·테두리·배경·그림자를 칸 단위로 (가장자리 번짐 없이). 넣은 이미지는 원래 화질 그대로 칸 모양으로만 잘라요.</summary>
@@ -149,6 +212,7 @@ namespace DMNoteKeyViewer.Core
             var sh = part == 2 ? null : f.Shadow;
             if (f.Shadow != null)
                 pad += Math.Max(Math.Abs(f.Shadow.OffsetX), Math.Abs(f.Shadow.OffsetY)) + f.Shadow.Blur * 1.5f + Math.Max(m.Cw, m.Ch);
+            if (f.Lines.Length > 0) pad = Math.Max(pad, ExtraLine.Reach(f.Lines) + Math.Max(m.Cw, m.Ch) + 2f / scale);
             pad = (float)Math.Ceiling(pad * scale - 0.001f) / scale;
             int cw = (int)Math.Ceiling((w + pad * 2) * scale), ch = (int)Math.Ceiling((h + pad * 2) * scale);
             var cv = new Canvas(cw, ch);
@@ -196,6 +260,7 @@ namespace DMNoteKeyViewer.Core
                     }
                     cell[j * gw + i] = c;
                 }
+            var top = f.Lines.Length > 0 && part != 1 ? LineCells(f, m, w, h, gx0, gy0, gw, gh) : null;
             var col = new int[cw];
             for (int px = 0; px < cw; px++) col[px] = (int)Math.Floor(((px + 0.5f) / scale - pad) / m.Cw);
             for (int py = 0; py < ch; py++)
@@ -208,12 +273,14 @@ namespace DMNoteKeyViewer.Core
                     int cx = col[px], i = cx - gx0;
                     if (i < 0 || i >= gw) continue;
                     cv.Over(px, py, cell[j * gw + i], 1f);
-                    if (place == null || part == 1 || !m.Inner(cx, cy)) continue;
                     float x = (px + 0.5f) / scale - pad, u, v;
-                    if (!place.Map(x, y, out u, out v)) continue;
-                    var c = layer != null ? layer.At(px, py) : image.At(u, v);
-                    if (tinted) c = f.Tinted(c, x, y, w, h);
-                    cv.Over(px, py, c, place.EdgeCoverage(x, y, scale));
+                    if (place != null && part != 1 && m.Inner(cx, cy) && place.Map(x, y, out u, out v))
+                    {
+                        var c = layer != null ? layer.At(px, py) : image.At(u, v);
+                        if (tinted) c = f.Tinted(c, x, y, w, h);
+                        cv.Over(px, py, c, place.EdgeCoverage(x, y, scale));
+                    }
+                    if (top != null) cv.Over(px, py, top[j * gw + i], 1f);
                 }
             }
             if (layer != null) layer.Release();

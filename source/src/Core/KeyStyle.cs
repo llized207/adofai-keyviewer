@@ -60,6 +60,7 @@ namespace DMNoteKeyViewer.Core
         public Paint Background;        // null = 없음
         public Paint Border;            // null = 없음
         public float BorderWidth;
+        public ExtraLine[] Lines = new ExtraLine[0]; // 원래 테두리 위에 겹치는 외곽선들 (이 모드 전용)
         public float Radius;
         public ShadowSpec Shadow;       // null = 없음
         public RGBA TextColor;
@@ -217,6 +218,7 @@ namespace DMNoteKeyViewer.Core
             if (borderFromFile != null) f.Border = borderFromFile;
             else if (!replace) f.Border = Paint.Of(DefaultBorderGradient());
             if (f.BorderWidth <= 0) f.Border = null;
+            f.Lines = ExtraLine.Parse(J.Raw(r, at(ExtraLine.Name)));
 
             f.Radius = Math.Max(0, J.Num(r, at("borderRadius"), 4));
 
