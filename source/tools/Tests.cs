@@ -917,6 +917,25 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       kmM.Fill(kmB,10); OkN("mixer end", kmM.Position(kmI)==-1 && Math.Abs(kmB[0]-.15f)<1e-6 && kmB[2]==0 && !kmM.Fill(kmB,10)); int kmL=0; for(int kmi=0;kmi<30;kmi++){ int kmN=kmM.Play(new float[2000],1); if(kmi==6) kmL=kmN; } OkN("mixer oldest", kmM.Position(kmL)==0 && kmM.Position(kmL-1)==-1);
       float kmA=1970,kmZ=0; SoundCut.Stale(196,ref kmA,ref kmZ); OkN("stale cut", kmA==0&&kmZ==0); kmA=10; kmZ=100; SoundCut.Stale(196,ref kmA,ref kmZ); OkN("good cut", kmA==10&&kmZ==100);
     }
+    { // 키 신호에서 바로 소리: 화면 쪽 규칙(Scene)과 같은지 마구 눌러서 비교
+      var ktR=new Random(5); int ktBad=0,ktN=0;
+      for(int ktT=0;ktT<60;ktT++){
+        string[] ktK={"A","B","C","D"}; var ktJ=new System.Text.StringBuilder("{\"keys\":{\"4key\":["); var ktP=new System.Text.StringBuilder("],\"dummy\":[]},\"keyPositions\":{\"4key\":["); int ktC=5;
+        for(int kti=0;kti<ktC;kti++){ int ktm=ktR.Next(3); string kta=ktK[ktR.Next(4)],ktb=ktK[ktR.Next(4)]; ktJ.Append(kti>0?",":"").Append(ktm==0?"\""+kta+"\"":"{\"keys\":[\""+kta+"\",\""+ktb+"\"],\"match\":\""+(ktm==1?"any":"all")+"\"}"); ktP.Append(kti>0?",":"").Append("{\"id\":\"k"+kti+"\",\"dx\":"+kti*60+",\"dy\":0,\"width\":50,\"height\":50,\"soundEnabled\":true,\"soundPath\":\"s"+ktR.Next(3)+"\"}"); }
+        var ktPre=Preset.Load(ktJ.ToString()+ktP+"]}}"); var ktL=ktPre.BuildTab("4key");
+        var ktS=new List<KeyTrigger.Slot>(); foreach(var kte in ktL.Keys) ktS.Add(new KeyTrigger.Slot{Names=kte.Names,All=kte.MatchAll,Path=J.Str(kte.Raw,"soundPath"),Sound=new float[]{ktS.Count},Volume=1});
+        var ktG=new KeyTrigger(); ktG.Set(ktS.ToArray(),48000); var ktH=new HashSet<string>(); var ktO=new bool[ktS.Count];
+        for(int ktE=0;ktE<80;ktE++){
+          string ktl=ktK[ktR.Next(4)]; bool ktd=!ktH.Contains(ktl); if(ktd) ktH.Add(ktl); else ktH.Remove(ktl);
+          var ktGot=new List<string>(); OkN("trigger took", ktG.Input(new[]{ktl},ktd,48000,(ktx,kty)=>ktGot.Add(ktS[(int)ktx[0]].Path)));
+          var ktW=new List<string>(); for(int kti=0;kti<ktS.Count;kti++){ int kth=0; foreach(var ktn in ktS[kti].Names) if(ktH.Contains(ktn)) kth++; bool ktv=ktS[kti].All?kth==ktS[kti].Names.Count:kth>0; if(ktv&&!ktO[kti]&&!ktW.Contains(ktS[kti].Path)) ktW.Add(ktS[kti].Path); ktO[kti]=ktv; }
+          if(string.Join(",",ktGot)!=string.Join(",",ktW)) ktBad++; ktN+=ktW.Count;
+        } }
+      OkN("trigger rule "+ktBad+"/"+ktN, ktBad==0 && ktN>500);
+      var ktZ=new KeyTrigger(); int ktq=0; Action<float[],float> ktplay=(ktx,kty)=>ktq++; ktZ.Input(new[]{"A"},true,48000,ktplay); ktZ.Set(new[]{new KeyTrigger.Slot{Names=new[]{"A"},Path="p",Sound=new float[2]}},48000);
+      OkN("trigger held", ktZ.Input(new[]{"B"},true,48000,ktplay) && ktq==0); ktZ.Input(new[]{"A"},false,48000,ktplay); OkN("trigger rate", !ktZ.Input(new[]{"A"},true,44100,ktplay) && ktq==0); ktZ.Set(null,0); OkN("trigger off", !ktZ.Input(new[]{"A"},false,48000,ktplay));
+      var ktD=new float[4800*2]; for(int kti=960;kti<4800;kti++) ktD[kti*2]=.5f; ktD[100]=.005f; Eq("lead", SoundCut.Lead(ktD,2,48000)+" "+SoundCut.Lead(new float[100],1,48000)+" "+KeyMixer.Convert(ktD,2,48000,48000,936).Length, "936 0 7728");
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

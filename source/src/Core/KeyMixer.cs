@@ -51,8 +51,9 @@ namespace DMNoteKeyViewer.Core
         }
 
         /// <summary>출력 주파수의 스테레오로 (주파수가 다르면 4점 보간).</summary>
-        public static float[] Convert(float[] src, int channels, int rate, int outRate)
+        public static float[] Convert(float[] src, int channels, int rate, int outRate, int skip = 0)
         {
+            if (skip > 0) { var cut = new float[src.Length - skip * channels]; Array.Copy(src, skip * channels, cut, 0, cut.Length); src = cut; }
             int n = src.Length / channels, r = channels > 1 ? 1 : 0;
             if (n == 0) return new float[2];
             if (rate == outRate)

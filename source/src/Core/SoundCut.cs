@@ -37,6 +37,16 @@ namespace DMNoteKeyViewer.Core
             count = (int)Math.Max(least, Math.Min(frames, Math.Round(b)) - at);
         }
 
+        /// <summary>소리가 들리기 시작하는 자리 (한 채널 기준). 앞의 조용한 부분을 건너뛰어 바로 나게 해요. 0.1초까지만.</summary>
+        public static int Lead(float[] d, int channels, int rate)
+        {
+            float peak = 0; foreach (float v in d) { float a = v < 0 ? -v : v; if (a > peak) peak = a; }
+            if (peak < 0.001f) return 0;
+            float at = peak * 0.03f; int n = Math.Min(d.Length / channels, rate / 10);
+            for (int i = 0; i < n; i++) for (int c = 0; c < channels; c++) { float v = d[i * channels + c]; if (v > at || v < -at) return Math.Max(0, i - rate / 2000); }
+            return 0; // 한참 조용하면 일부러 넣은 걸로 보고 그대로
+        }
+
         /// <summary>키운 소리가 1을 넘으면 딱 잘리지 않고 둥글게 눌리게 (0.8까지는 그대로).</summary>
         public static float Limit(float v)
         {

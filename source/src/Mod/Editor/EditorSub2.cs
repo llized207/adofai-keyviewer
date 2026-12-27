@@ -107,7 +107,15 @@ namespace DMNoteKeyViewer
             return l;
         }
 
-        static int SoundRows { get { return Plat.Mac ? 3 : 4; } }
+        int SoundRows { get { return Plat.Mac ? 3 : settings.FastSound ? 5 : 4; } }
+
+        List<KeyValuePair<string, string>> SoundDevices()
+        {
+            var names = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(Loc.T("윈도우 기본 장치"), "") }; string cur = settings.SoundDevice ?? ""; bool seen = cur.Length == 0;
+            foreach (var d in FastAudio.Devices) { names.Add(new KeyValuePair<string, string>(d.Name, d.Id)); if (d.Id == cur) seen = true; }
+            if (!seen) names.Add(new KeyValuePair<string, string>(Loc.T("연결 안 된 장치"), cur));
+            return names;
+        }
 
         float SoundHeight()
         {
@@ -127,6 +135,15 @@ namespace DMNoteKeyViewer
             DrawRow(new Row { Kind = RK.Toggle, Label = "키 사운드 사용", GetB = () => J.Bool(el, "soundEnabled", false), SetB = v => { el["soundEnabled"] = v; Changed(); } }, x + 10, ry, cw, el);
             ry += 32;
             if (!Plat.Mac) { DrawRow(new Row { Kind = RK.Toggle, Label = "빠른 재생 (지연 줄이기)", GetB = () => settings.FastSound, SetB = v => { settings.FastSound = v; Main.SaveSettings(); if (Sc != null && SoundPlayer.Instance != null) SoundPlayer.Instance.Warm(ov.CurrentPreset, Sc.Layout.Keys); } }, x + 10, ry, cw, el); ry += 32; }
+            if (!Plat.Mac && settings.FastSound)
+            {
+                DrawRow(new Row
+                {
+                    Kind = RK.Dropdown, Label = "소리 장치", Options = SoundDevices(), GetS = () => settings.SoundDevice ?? "",
+                    SetS = v => { settings.SoundDevice = v; FastAudio.Device = v; Main.SaveSettings(); },
+                }, x + 10, ry, cw, el);
+                ry += 32;
+            }
             Ui.Text(Ui.R(x + 20, ry, 70, 32), "선택 파일", 12.5f, Ui.Label);
             string nm = SoundName(cur) ?? "없음";
             Ui.TextFit(Ui.R(x + 84, ry, cw - 84, 32), nm, 12, string.IsNullOrEmpty(cur) ? Ui.Dim : Ui.Value, TextAnchor.MiddleRight, true);

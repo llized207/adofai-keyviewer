@@ -56,7 +56,7 @@ namespace DMNoteKeyViewer
             foreach (var c in clips.Values) if (c != null) Destroy(c);
             clips.Clear();
             foreach (var c in shaped.Values) if (c != null) Destroy(c);
-            shaped.Clear(); waves.Clear(); wanted.Clear(); shown = null; fast.Clear(); FastAudio.Mixer.Clear(); shownFast = 0;
+            shaped.Clear(); waves.Clear(); wanted.Clear(); shown = null; fast.Clear(); FastAudio.Trigger.Set(null, 0); warmKeys = null; FastAudio.Mixer.Clear(); shownFast = 0;
             failed.Clear();
         }
 
@@ -103,30 +103,59 @@ namespace DMNoteKeyViewer
         }
 
         // ── 빠른 출력 (FastAudio)에 넣을 모양 ──
-        readonly Dictionary<Shape, float[]> fast = new Dictionary<Shape, float[]>(); int fastRate;
+        sealed class Quick { public float[] D; public float Lead; }
+        readonly Dictionary<Shape, Quick> fast = new Dictionary<Shape, Quick>(); int fastRate;
 
         /// <summary>미리 바꿔 둔 소리. 없으면 (만들 수 있으면) 만들어요. 빠른 출력이 안 되면 null.</summary>
-        float[] Fast(Preset preset, Shape s, bool make)
+        Quick Fast(Preset preset, Shape s, bool make)
         {
             int hz = FastAudio.Rate; if (hz == 0) return null;
             if (fastRate != hz) { fast.Clear(); fastRate = hz; }
-            float[] f; if (fast.TryGetValue(s, out f) || !make) return f;
+            Quick f; if (fast.TryGetValue(s, out f) || !make) return f;
             var c = Shaped(preset, s); if (c == null) return null;
             var d = Samples(c); if (d == null) return null;
-            return fast[s] = KeyMixer.Convert(d, c.channels, c.frequency, hz);
+            int lead = SoundCut.Lead(d, c.channels, c.frequency);
+            return fast[s] = new Quick { D = KeyMixer.Convert(d, c.channels, c.frequency, hz, lead), Lead = lead * 1000f / c.frequency };
         }
 
         int shownFast;
+        Preset warmPreset; IList<KeyElement> warmKeys;
+
+        /// <summary>다 준비됐으면 키 신호가 들어오는 순간 바로 나게 넘겨 줘요.</summary>
+        void Arm()
+        {
+            int hz = FastAudio.Rate; if (hz == 0 || warmKeys == null) return;
+            var l = new List<KeyTrigger.Slot>();
+            foreach (var k in warmKeys)
+            {
+                string path = k.Raw != null && J.Bool(k.Raw, "soundEnabled", false) ? J.Str(k.Raw, "soundPath") : null;
+                if (string.IsNullOrEmpty(path) || k.Names.Count == 0 || failed.Contains(path)) continue;
+                float vol = SoundCut.Volume(k.Raw);
+                var q = Fast(warmPreset, ShapeOf(path, vol, SoundCut.Start(k.Raw), SoundCut.End(k.Raw)), false);
+                if (q == null) return; // 아직 덜 됐으면 화면 프레임에서 내요
+                l.Add(new KeyTrigger.Slot { Names = k.Names, All = k.MatchAll, Path = path, Sound = q.D, Volume = Mathf.Clamp01(vol) });
+            }
+            FastAudio.Trigger.Set(l.ToArray(), hz);
+        }
+
+        void Update()
+        {
+            FastAudio.Master = AudioListener.volume;
+            // 출력 장치가 바뀌어 주파수가 달라졌으면 다시 준비
+            int hz = FastAudio.Rate;
+            if (hz != 0 && hz != fastRate && warming == null && warmKeys != null && wanted.Count > 0) Warm(warmPreset, warmKeys);
+        }
 
         /// <summary>처음 누를 때 늦거나 안 들리지 않게, 이 화면의 키 소리를 미리 준비해요 (한 프레임에 하나씩).</summary>
         public void Warm(Preset preset, IList<KeyElement> keys)
         {
-            wanted.Clear();
+            wanted.Clear(); warmPreset = preset; warmKeys = keys; FastAudio.Trigger.Set(null, 0);
             foreach (var k in keys)
             {
                 string path = k.Raw != null && J.Bool(k.Raw, "soundEnabled", false) ? J.Str(k.Raw, "soundPath") : null;
                 if (!string.IsNullOrEmpty(path)) wanted.Add(ShapeOf(path, SoundCut.Volume(k.Raw), SoundCut.Start(k.Raw), SoundCut.End(k.Raw)));
             }
+            FastAudio.Device = Main.Settings.SoundDevice ?? "";
             FastAudio.Set(Main.Settings.FastSound && wanted.Count > 0);
             try
             {
@@ -148,6 +177,7 @@ namespace DMNoteKeyViewer
             // 빠른 출력이 켜지길 잠깐 기다렸다가 거기 맞는 모양으로도
             for (float until = Time.unscaledTime + 3; Main.Settings.FastSound && !Plat.Mac && list.Count > 0 && FastAudio.Rate == 0 && Time.unscaledTime < until;) yield return null;
             foreach (var s in list) { if (FastAudio.Rate == 0) break; Fast(preset, s, true); yield return null; }
+            Arm();
             List<Shape> gone = null;
             foreach (var kv in fast) if (!wanted.Contains(kv.Key)) (gone = gone ?? new List<Shape>()).Add(kv.Key);
             if (gone != null) foreach (var s in gone) fast.Remove(s);
@@ -224,8 +254,8 @@ namespace DMNoteKeyViewer
             var quick = Fast(preset, shape, true);
             if (quick != null)
             {
-                shownFast = FastAudio.Mixer.Play(quick, Mathf.Clamp01(volume) * AudioListener.volume);
-                shown = null; shownRef = reference; shownFrom = start;
+                shownFast = FastAudio.Mixer.Play(quick.D, Mathf.Clamp01(volume) * AudioListener.volume);
+                shown = null; shownRef = reference; shownFrom = start + quick.Lead;
                 return;
             }
             var clip = Shaped(preset, shape);

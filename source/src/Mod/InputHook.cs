@@ -89,7 +89,7 @@ namespace DMNoteKeyViewer
                 return;
             }
             Status = "시작 중";
-            thread = new Thread(Run) { IsBackground = true, Name = "DMNoteKeyViewer.InputHook" };
+            thread = new Thread(Run) { IsBackground = true, Name = "DMNoteKeyViewer.InputHook", Priority = ThreadPriority.Highest };
             thread.Start();
             // 훅 결과를 잠깐 기다려요 (최대 1초)
             var sw = Stopwatch.StartNew();
@@ -167,8 +167,14 @@ namespace DMNoteKeyViewer
                     if (!downKeys.TryGetValue(id, out labels)) return;
                     downKeys.Remove(id);
                 }
-                pending.Add(new InputEvent { Labels = labels, Down = down, Time = t });
+                Emit(labels, down, t);
             }
+        }
+
+        /// <summary>키 소리는 여기서 바로 내고 (화면 프레임을 안 기다려요), 나머지는 다음 프레임에.</summary>
+        void Emit(string[] labels, bool down, double t)
+        {
+            pending.Add(new InputEvent { Labels = labels, Down = down, Time = t, Sounded = FastAudio.Input(labels, down) });
         }
 
         IntPtr MouseProc(int nCode, IntPtr wParam, IntPtr lParam)
@@ -210,7 +216,7 @@ namespace DMNoteKeyViewer
             {
                 if (mouseDown[btn] == down) return;
                 mouseDown[btn] = down;
-                pending.Add(new InputEvent { Labels = MouseLabels[btn], Down = down, Time = t });
+                Emit(MouseLabels[btn], down, t);
             }
         }
 
@@ -249,7 +255,7 @@ namespace DMNoteKeyViewer
                 polled[vk] = down;
                 var labels = KeyLabels.ForPolledVk((uint)vk);
                 if (labels == null) continue;
-                lock (gate) pending.Add(new InputEvent { Labels = labels, Down = down, Time = t });
+                lock (gate) Emit(labels, down, t);
             }
         }
 

@@ -133,6 +133,8 @@ namespace DMNoteKeyViewer.Core
         public double Time;
         /// <summary>글자를 적던 중에 누른 키: 횟수에 안 넣어요 (키 표시 지연이 있어도 맞게 이벤트에 적어 둬요).</summary>
         public bool NoCount;
+        /// <summary>키 소리를 입력 스레드에서 이미 냈어요 (KeyTrigger).</summary>
+        public bool Sounded;
     }
 
     /// <summary>
@@ -1597,7 +1599,7 @@ namespace DMNoteKeyViewer.Core
         {
             bool vis = line != null;
             touched.Clear();
-            if (note && e.Down) PressSerial++;
+            if (note) { Sounded = e.Sounded; if (e.Down) PressSerial++; }
             foreach (var raw in e.Labels)
             {
                 string label = raw.ToUpperInvariant();
@@ -1650,6 +1652,8 @@ namespace DMNoteKeyViewer.Core
         public event Action<KeyElement> KeyPressed;
         /// <summary>입력 하나마다 올라가요 (같은 키가 여러 칸에 있어도 소리는 한 번만 내려고).</summary>
         public int PressSerial;
+        /// <summary>지금 반영하는 입력의 소리를 이미 냈는지.</summary>
+        public bool Sounded;
 
         /// <summary>모든 키를 뗀 상태로 (창 포커스를 잃었을 때 등).</summary>
         public void ReleaseAll(double time)
