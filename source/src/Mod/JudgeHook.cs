@@ -29,6 +29,7 @@ namespace DMNoteKeyViewer
         static FieldInfo anyValue, asyncKey, asyncLabel;
         static MethodInfo labelToUnity;
         static int[] kinds = new int[0];
+        static int miss = -1; // 놓침(FailMiss)의 번호
 
         /// <summary>매 프레임 (가벼움).</summary>
         public static void Sync(bool on)
@@ -56,7 +57,7 @@ namespace DMNoteKeyViewer
                 foreach (var v in vals) max = Math.Max(max, Convert.ToInt32(v));
                 kinds = new int[max + 1];
                 for (int i = 0; i < kinds.Length; i++) kinds[i] = -1;
-                for (int i = 0; i < names.Length; i++) { int v = Convert.ToInt32(vals.GetValue(i)); if (v >= 0) kinds[v] = Judge.KindOf(names[i]); }
+                for (int i = 0; i < names.Length; i++) { int v = Convert.ToInt32(vals.GetValue(i)); if (v >= 0) kinds[v] = Judge.KindOf(names[i]); if (names[i] == "FailMiss") miss = v; }
 
                 harmony = new Harmony(Main.Mod.Info.Id + ".judge");
                 harmony.Patch(add, postfix: M("AddHitPostfix"));
@@ -212,7 +213,8 @@ namespace DMNoteKeyViewer
             {
                 if (hits++ == 0 && kind >= 0) Add(cur, kind); // 뒤따르는 미드스핀 판정은 빼고
             }
-            else if (kind == Judge.Fail || !keyed && kind >= 0) Add(null, kind); // 놓침은 누른 키가 없어요
+            // 놓침은 누른 키가 없어서 누르고 있던 키를 칠하면 안 돼요. 키를 구분 못 하는 버전에서만 최근에 누른 키로
+            else if (!keyed && kind >= 0 && Convert.ToInt32(__0) != miss) Add(null, kind);
         }
 
         /// <summary>판정 목록에는 안 들어가고 글자로만 나오는 것 (동시에 누름·더 누름).</summary>
@@ -225,11 +227,12 @@ namespace DMNoteKeyViewer
             Add(cur, Judge.Fail);
         }
 
+        /// <summary>방금 누른 키 때문에 죽었을 때만 그 키를. 놓쳐서 죽은 건 누르고 있던 키 탓이 아니라서 그대로 둬요.</summary>
         static void DiePostfix(object __instance)
         {
-            if (!active) return;
+            if (!active || !inHold) return;
             bool still = (bool)alive.GetValue(__instance);
-            if (!still) Add(inHold ? cur : null, Judge.Fail);
+            if (!still) Add(cur, Judge.Fail);
         }
 
         static int Kind(object margin) { int v = Convert.ToInt32(margin); return v >= 0 && v < kinds.Length ? kinds[v] : -1; }

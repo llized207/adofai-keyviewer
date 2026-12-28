@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace DMNoteKeyViewer.Core
 {
-    /// <summary>얼불춤 판정 → 눌린 키 색. 초정확 하양(키마다 끌 수 있어요), 정확 초록, 빠름·느림 노랑, 빠름!·느림! 주황, 너무 빠름·너무 느림 빨강, 과부하·놓침 보라.</summary>
+    /// <summary>얼불춤 판정 → 눌린 키 색. 초정확 하양(키마다 끌 수 있어요), 정확 초록, 빠름·느림 노랑, 빠름!·느림! 주황, 너무 빠름·너무 느림 빨강, 과부하 보라.</summary>
     public static class Judge
     {
         public const int Good = 0, Near = 1, Far = 2, Bad = 3, Fail = 4, Exact = 5, Count = 6;
