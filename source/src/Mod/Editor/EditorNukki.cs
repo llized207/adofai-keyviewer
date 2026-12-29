@@ -325,19 +325,21 @@ namespace DMNoteKeyViewer
             }
         }
 
-        void NukkiProgress(Rect view)
+        void NukkiProgress(Rect view) { JobProgress(view, "누끼 따는 중…", nukJob.Began, nukJob.Progress, StopNukki); }
+
+        void JobProgress(Rect view, string title, float began, float progress, Action stop)
         {
-            if (Time.unscaledTime - nukJob.Began < 0.6f) return; // 금방 끝나는 건 안 띄워요
+            if (Time.unscaledTime - began < 0.6f) return; // 금방 끝나는 건 안 띄워요
             float w = 260 * K, h = 92 * K; var r = new Rect(view.center.x - w / 2, view.center.y - h / 2, w, h);
             Ui.Box(r, Ui.PanelBg, 10, new Color(1, 1, 1, 0.1f), 1);
-            Ui.Text(new Rect(r.x, r.y + 8 * K, w, 22 * K), "누끼 따는 중…", 12.5f, Ui.Value, TextAnchor.MiddleCenter, true);
+            Ui.Text(new Rect(r.x, r.y + 8 * K, w, 22 * K), title, 12.5f, Ui.Value, TextAnchor.MiddleCenter, true);
             var bar = new Rect(r.x + 20 * K, r.y + 36 * K, w - 40 * K, 6 * K);
             Ui.Box(bar, Ui.Pill, 3);
-            bar.width = Mathf.Max(6 * K, bar.width * Mathf.Clamp01(nukJob.Progress)); Ui.Box(bar, Ui.Accent, 3);
+            bar.width = Mathf.Max(6 * K, bar.width * Mathf.Clamp01(progress)); Ui.Box(bar, Ui.Accent, 3);
             var c = new Rect(r.center.x - 40 * K, r.y + 54 * K, 80 * K, 26 * K);
             Ui.Box(c, Ui.Hover(c) ? Ui.PillHover : Ui.Pill, 6);
             Ui.Text(c, "취소", 12, Ui.Value, TextAnchor.MiddleCenter);
-            if (Ui.Click(c)) StopNukki();
+            if (Ui.Click(c)) stop();
         }
     }
 }

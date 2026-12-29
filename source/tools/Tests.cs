@@ -955,6 +955,45 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       cwRun(cw1, 30, true); OkN("cam still wary", cw1.Tries == 6); cwRun(cw1, 31, true); OkN("cam healthy again", cw1.Tries == 0);
       var cw2 = new CamWatch(); cw2.Started(); cw2.Step(0.02f, true); OkN("cam game froze", !cw2.Step(30, false) && !cw2.Step(30, false));
     }
+    // 움직이는 이미지: 장면 묶음
+    {
+      Func<int, byte[]> anPic = v => { var p = new byte[20 * 10 * 4]; for (int i = 0; i < p.Length; i += 4) { p[i] = (byte)(v * 40); p[i + 1] = (byte)(i % 80); p[i + 3] = 255; } return p; };
+      Func<AnimDoc> anNew = () => { var d = new AnimDoc(30, 20); for (int i = 0; i < 4; i++) d.Add(new AnimPiece(anPic(i), 5, 5, 20, 10), 100 + i); d.Go(0); return d; };
+      Func<AnimDoc, string> anSum = d => string.Join(" ", d.Frames.ConvertAll(f => { var p = AnimDoc.Crop(d.Look(f), new[] { 0, 0, 30, 20 }); uint h = 17; foreach (var b in p) h = h * 31 + b; return (h % 10000) + ":" + f.Delay; }).ToArray()) + " @" + d.Index;
+      Action<PaintStack, float, float, bool> anDot = (anst, x, y, wipe) => { anst.Begin(wipe ? PaintTool.Eraser : PaintTool.Pen, 4, 1, 1, new RGBA(1, 0, 0, 1)); anst.Line(x, y, x + 3, y); anst.End(); };
+      var an = anNew(); string an0 = anSum(an);
+      OkN("anim open", an.Cur.Stack.Layers.Count == 1 && !an.CanUndo && !an.Dirty);
+      an.Go(2); OkN("anim clean frame dropped", an.Frames[0].Stack == null && anSum(an) == an0.Replace("@0", "@2"));
+      var anHist = new List<string> { anSum(an) }; Action anNote = () => { an.Poll(); anHist.Add(anSum(an)); };
+      anDot(an.Cur.Stack, 8, 8, false); anNote();
+      an.Go(1); anHist[anHist.Count - 1] = anSum(an); anDot(an.Cur.Stack, 2, 2, false); anNote(); // 상자 밖에도
+      anDot(an.Cur.Stack, 12, 9, false); int anS = an.Cur.Stack.Serial; Eq("anim others pen", an.Others(an.Cur.Stack.LastStrokeAgain) + "", "3"); anNote();
+      OkN("anim others kept flat", an.Frames[0].Stack == null && an.Frames[2].Stack != null);
+      an.Go(3); anHist[anHist.Count - 1] = anSum(an); anDot(an.Cur.Stack, 6, 6, true); anNote(); // 모든 장면에 한 뒤 그 장면을 또 고치기
+      an.Duplicate(); anNote(); an.Move(4, 0); anNote(); an.SetDelay(55, false); an.SetDelay(66, false); an.Seal(); anNote(); an.SetDelay(77, true); an.Seal(); anNote(); an.Remove(2); anNote();
+      an.Cur.Stack.AddCopy(an.Cur.Stack.Cur, "x"); anNote();
+      Eq("anim history", anHist.Count + "", "11");
+      bool anOk = true; for (int i = anHist.Count - 2; i >= 0; i--) { an.Undo(); string w0 = anHist[i], g0 = anSum(an); if (w0.Substring(0, w0.IndexOf('@')) != g0.Substring(0, g0.IndexOf('@'))) { anOk = false; Console.WriteLine("  되돌리기 " + i + ": " + g0 + " != " + w0); } }
+      OkN("anim undo all", anOk && !an.CanUndo);
+      anOk = true; for (int i = 1; i < anHist.Count; i++) { an.Redo(); string w0 = anHist[i], g0 = anSum(an); if (w0.Substring(0, w0.IndexOf('@')) != g0.Substring(0, g0.IndexOf('@'))) { anOk = false; Console.WriteLine("  다시 실행 " + i + ": " + g0 + " != " + w0); } }
+      OkN("anim redo all", anOk && !an.CanRedo);
+      an = anNew(); an.Cur.Stack.Cut(new List<float> { 5, 5, 15, 5, 15, 15, 5, 15 }, false, true); Eq("anim others cut", an.Others(q => q.Cut(new List<float> { 5, 5, 15, 5, 15, 15, 5, 15 }, false, true)) + "", "3");
+      Eq("anim bounds", string.Join(",", an.Bounds()), "15,5,25,15"); an.Undo(); Eq("anim others undo", anSum(an), an0);
+      var anSh = an.Cur.Stack; anSh.AddImage("a", new byte[30 * 20 * 4]); anSh.Undo(); an.Poll(); OkN("anim cancelled step", !an.CanUndo);
+      an.Cur.Stack.AddImage("b", new byte[30 * 20 * 4]); an.Poll(); anSh.Undo(); an.Poll(); OkN("anim self undone step", !an.CanUndo);
+      an = anNew(); anDot(an.Cur.Stack, 1, 1, true); an.Poll(); Eq("anim others alone", an.Others(q => anDot(q, 10, 10, false)) + "" + an.CanUndo, "3True"); an.Undo(); Eq("anim others alone undo", anSum(an), an0);
+      OkN("anim last frame stays", an.Remove(0) && an.Remove(0) && an.Remove(0) && !an.Remove(0) && an.Frames.Count == 1);
+    }
+    // 움직이는 이미지 쓰기: 읽으면 똑같이
+    foreach (var awSoft in new[] { false, true })
+    {
+      var awFr = new List<byte[]>(); var awDl = new[] { 33, 50, 120, 40, 75 };
+      for (int f = 0; f < 5; f++) { var p = new byte[41 * 23 * 4]; for (int y = 0; y < 23; y++) for (int x = 0; x < 41; x++) { int i = (y * 41 + x) * 4; double d = Math.Sqrt(Math.Pow(x - 10 - f * 5, 2) + Math.Pow(y - 11, 2)); p[i] = (byte)(f * 50); p[i + 1] = (byte)(x * 6); p[i + 2] = (byte)(y % 2 * 200); p[i + 3] = (byte)(awSoft ? Math.Max(0, Math.Min(1, 9 - d)) * 255 : d < 9 ? 255 : 0); } awFr.Add(p); }
+      string awExt; var awD = AnimWrite.Encode(5, i => awFr[i], awDl, 41, 23, null, null, out awExt); var awI = AnimCodec.DecodeForEdit(awD, 4096);
+      bool awSame = awI != null && awI.Animated && awI.Frames.Length == 5; for (int f = 0; f < 5 && awSame; f++) for (int i = 0; i < awFr[f].Length; i += 4) for (int ak = 0; ak < 4; ak++) if ((awFr[f][i + 3] != 0 || ak == 3) && awFr[f][i + ak] != awI.Frames[f].Rgba[i + ak]) awSame = false;
+      OkN("anim write " + awExt, awSame && awExt == (awSoft ? "png" : "gif") && AnimCodec.Moves(awD) && Math.Abs(awI.TotalMs - 318) <= (awSoft ? 0 : 5));
+      OkN("anim write stop", AnimWrite.Encode(5, i => awFr[i], awDl, 41, 23, null, () => true, out awExt) == null);
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

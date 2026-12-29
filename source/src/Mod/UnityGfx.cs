@@ -71,7 +71,7 @@ namespace DMNoteKeyViewer
             lock (gate) { found = decoded.TryGetValue(data, out img); if (found) usedAt[data] = epoch; }
             if (found || data == null) return img;
             // PNG·GIF·WebP: 순수 C# 디코더 (작업 스레드에서 돌아서 게임이 안 멈춰요)
-            if (Png.Is(data)) { try { img = Png.Decode(data); } catch (Exception) { img = null; } }
+            if (Png.Is(data)) { try { img = AnimCodec.Decode(data) ?? Png.Decode(data); } catch (Exception) { img = null; } }
             else
             {
                 img = AnimCodec.Decode(data);

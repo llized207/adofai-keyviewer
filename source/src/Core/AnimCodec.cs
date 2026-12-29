@@ -9,20 +9,34 @@ using System.Collections.Generic;
 namespace DMNoteKeyViewer.Core
 {
     /// <summary>
-    /// GIF · WebP(무손실 VP8L, 움직이는 WebP 포함) 디코더. 순수 C#이라 어느 스레드에서나 돌아요.
+    /// GIF · WebP(무손실 VP8L, 움직이는 WebP 포함) · 움직이는 PNG 디코더. 순수 C#이라 어느 스레드에서나 돌아요.
     /// 결과는 첫 프레임을 담은 Img이고, 움직이면 Frames·Delays가 채워져요.
     /// 프레임이 많으면 메모리 예산(약 48MB)에 맞게 줄여서 담아요.
     /// </summary>
     public static class AnimCodec
     {
-        const long PixelBudget = 12L * 1000 * 1000;
-        const int MaxFrames = 300;
+        /// <summary>얼마나 담을지: 그냥 보여줄 때는 메모리를 아끼고, 그림판에서 장면을 고칠 때는 덜 줄이고 똑같은 장면도 안 합쳐요.</summary>
+        internal sealed class Limit { public long Pixels; public int Frames, Side; public bool KeepSame; }
+        static readonly Limit Show = new Limit { Pixels = 12L * 1000 * 1000, Frames = 300, Side = int.MaxValue };
 
-        public static Img Decode(byte[] d)
+        /// <summary>그림판용: 모든 장면을 되도록 원래 크기로.</summary>
+        public static Img DecodeForEdit(byte[] d, int side) { return Decode(d, new Limit { Pixels = 48L * 1000 * 1000, Frames = 1000, Side = side, KeepSame = true }); }
+
+        public static Img Decode(byte[] d) { return Decode(d, Show); }
+
+        /// <summary>여러 장짜리일 수 있는 파일인지 (GIF·WebP·움직이는 PNG).</summary>
+        public static bool Moves(byte[] d)
+        {
+            if (d == null || d.Length < 12) return false;
+            return d[0] == 'G' && d[1] == 'I' && d[2] == 'F' || d[0] == 'R' && d[1] == 'I' && d[2] == 'F' && d[3] == 'F' && d[8] == 'W' && d[9] == 'E' || Apng.Is(d);
+        }
+
+        static Img Decode(byte[] d, Limit lim)
         {
             if (d == null || d.Length < 12) return null;
-            if (d[0] == 'G' && d[1] == 'I' && d[2] == 'F') return Gif.Decode(d);
-            if (d[0] == 'R' && d[1] == 'I' && d[2] == 'F' && d[3] == 'F' && d[8] == 'W' && d[9] == 'E' && d[10] == 'B' && d[11] == 'P') return WebP.Decode(d);
+            if (Png.Is(d)) return Apng.Is(d) ? Apng.Decode(d, lim) : null; // 한 장짜리 PNG는 Png.Decode로
+            if (d[0] == 'G' && d[1] == 'I' && d[2] == 'F') return Gif.Decode(d, lim);
+            if (d[0] == 'R' && d[1] == 'I' && d[2] == 'F' && d[3] == 'F' && d[8] == 'W' && d[9] == 'E' && d[10] == 'B' && d[11] == 'P') return WebP.Decode(d, lim);
             return null;
         }
 
@@ -33,15 +47,16 @@ namespace DMNoteKeyViewer.Core
             readonly List<Img> frames = new List<Img>();
             readonly List<int> delays = new List<int>();
             readonly int step;   // 프레임이 너무 많으면 건너뛰기
+            readonly bool keepSame;
             int seen, pendingDelay;
 
-            public Builder(int w, int h, int frameCount)
+            public Builder(int w, int h, int frameCount, Limit lim)
             {
-                this.w = w; this.h = h;
+                this.w = w; this.h = h; keepSame = lim.KeepSame;
                 frameCount = Math.Max(1, frameCount);
-                step = Math.Max(1, (frameCount + MaxFrames - 1) / MaxFrames);
+                step = Math.Max(1, (frameCount + lim.Frames - 1) / lim.Frames);
                 int kept = (frameCount + step - 1) / step;
-                double s = Math.Sqrt((double)PixelBudget / ((double)kept * w * h));
+                double s = Math.Min(Math.Sqrt((double)lim.Pixels / ((double)kept * w * h)), (double)lim.Side / Math.Max(w, h));
                 if (s >= 1) { tw = w; th = h; }
                 else { tw = Math.Max(1, (int)(w * s)); th = Math.Max(1, (int)(h * s)); }
             }
@@ -142,6 +157,7 @@ namespace DMNoteKeyViewer.Core
             {
                 if (frames.Count == 0) return null;
                 var first = frames[0];
+                first.FullW = w;
                 if (frames.Count == 1) return first;
                 int total = 0;
                 for (int i = 0; i < delays.Count; i++) { if (delays[i] <= 10) delays[i] = 100; total += delays[i]; }
@@ -149,12 +165,12 @@ namespace DMNoteKeyViewer.Core
                 int n = 1;
                 for (int i = 1; i < frames.Count; i++)
                 {
-                    if (Same(frames[i].Rgba, frames[n - 1].Rgba)) { delays[n - 1] += delays[i]; continue; }
+                    if (!keepSame && Same(frames[i].Rgba, frames[n - 1].Rgba)) { delays[n - 1] += delays[i]; continue; }
                     frames[n] = frames[i]; delays[n] = delays[i]; n++;
                 }
                 frames.RemoveRange(n, frames.Count - n); delays.RemoveRange(n, delays.Count - n);
                 if (n == 1) return first;
-                var res = new Img { W = first.W, H = first.H, Rgba = first.Rgba, Frames = frames.ToArray(), Delays = delays.ToArray(), TotalMs = total };
+                var res = new Img { W = first.W, H = first.H, Rgba = first.Rgba, Frames = frames.ToArray(), Delays = delays.ToArray(), TotalMs = total, FullW = w };
                 return res;
             }
         }
@@ -164,7 +180,7 @@ namespace DMNoteKeyViewer.Core
         {
             sealed class Frame { public int Pos, MinCode, X, Y, W, H, Delay, Disposal, Trans; public bool Interlace, Skip; public uint[] Pal; }
 
-            public static Img Decode(byte[] d)
+            public static Img Decode(byte[] d, Limit lim)
             {
                 int w = d[6] | d[7] << 8, h = d[8] | d[9] << 8;
                 if (w <= 0 || h <= 0) return null;
@@ -174,7 +190,7 @@ namespace DMNoteKeyViewer.Core
                 if ((flags & 0x80) != 0) { int n = 2 << (flags & 7); gct = Palette(d, pos, n); pos += n * 3; }
                 var frames = Scan(d, pos, gct);
                 if (frames.Count == 0) return null;
-                var b = new Builder(w, h, frames.Count);
+                var b = new Builder(w, h, frames.Count, lim);
                 var canvas = new uint[w * h];
                 uint[] prev = null;
                 // 압축 풀기는 프레임끼리 상관없어서 코어 수만큼 동시에, 겹쳐 그리기만 차례로 해요
@@ -359,7 +375,7 @@ namespace DMNoteKeyViewer.Core
             static uint U24(byte[] d, int o) { return (uint)(d[o] | d[o + 1] << 8 | d[o + 2] << 16); }
             static int U32(byte[] d, int o) { return d[o] | d[o + 1] << 8 | d[o + 2] << 16 | d[o + 3] << 24; }
 
-            public static Img Decode(byte[] d)
+            public static Img Decode(byte[] d, Limit lim)
             {
                 int pos = 12;
                 int canvasW = 0, canvasH = 0;
@@ -400,7 +416,7 @@ namespace DMNoteKeyViewer.Core
                 if (frames.Count > 0)
                 {
                     if (canvasW <= 0) return null;
-                    var b = new Builder(canvasW, canvasH, frames.Count);
+                    var b = new Builder(canvasW, canvasH, frames.Count, lim);
                     var canvas = new uint[canvasW * canvasH];
                     // 프레임 풀기는 서로 상관없어서 몇 개씩 동시에, 겹쳐 그리기만 차례로 해요
                     const int Chunk = 16;
@@ -454,7 +470,7 @@ namespace DMNoteKeyViewer.Core
                     int w, h;
                     var px = Picture(d, img, imgSize, lossy, alph, alphSize, out w, out h);
                     if (px == null) return null;
-                    var b = new Builder(w, h, 1);
+                    var b = new Builder(w, h, 1, lim);
                     b.Add(px, 0);
                     return b.Build();
                 }

@@ -17,6 +17,8 @@ namespace DMNoteKeyViewer.Core
         public Img[] Frames;
         public int[] Delays;
         public int TotalMs;
+        /// <summary>움직이는 이미지: 줄이기 전 원래 가로 (모르면 0).</summary>
+        public int FullW;
         public bool Animated { get { return Frames != null && Frames.Length > 1 && TotalMs > 0; } }
 
         /// <summary>

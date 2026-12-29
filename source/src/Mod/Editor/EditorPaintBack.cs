@@ -116,7 +116,7 @@ namespace DMNoteKeyViewer
                 px = new PaintPiece(bgImg.Rgba, bgImg.W, all, new[] { 0, 0, bgImg.W, bgImg.H }).DrawFull(BackBox(), W, H, false);
                 op = settings.PaintBackAlpha;
             }
-            OnlyIn(px, null, PaintArea());
+            OnlyIn(px, null, PaintArea(), W, H);
             if (!paint.AddBottom(paint.NextName(k => k == 1 ? Loc.T("배경") : Loc.T("배경") + " " + k), px, op)) return;
             settings.PaintBackKind = 0; // 두 겹으로 보이지 않게
             Toast("배경을 맨 아래 레이어로 넣었어요");

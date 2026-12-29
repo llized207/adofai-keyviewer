@@ -17,6 +17,7 @@ namespace DMNoteKeyViewer
         SmallBrush, BigBrush, SelectAll, SelectNone,
         Pen, Eraser, Scratch, Fill, Pixel, Pick, Shape, Text, Back, Blur, Mosaic, Select, Move, Cut, Nukki, Restore,
         PupBlink, PupNod, PupShake,
+        FramePrev, FrameNext, FramePlay,
         Count
     }
 
@@ -62,6 +63,7 @@ namespace DMNoteKeyViewer
             add(Act.Pen, "펜", ""); add(Act.Eraser, "지우개", ""); add(Act.Scratch, "스크래치", ""); add(Act.Fill, "페인트", ""); add(Act.Pixel, "픽셀", ""); add(Act.Pick, "스포이트", "");
             add(Act.Shape, "도형", ""); add(Act.Text, "텍스트", ""); add(Act.Back, "배경", ""); add(Act.Blur, "흐림", ""); add(Act.Mosaic, "모자이크", "");
             add(Act.Select, "선택", ""); add(Act.Move, "옮기기", ""); add(Act.Cut, "자르기", ""); add(Act.Nukki, "누끼", ""); add(Act.Restore, "되살리기", "");
+            add(Act.FramePrev, "이전 장면 (GIF)", "Comma"); add(Act.FrameNext, "다음 장면 (GIF)", "Period"); add(Act.FramePlay, "장면 재생·멈춤 (GIF)", "Space");
             var r = new Info[(int)Act.Count];
             foreach (var i in l) r[(int)i.Id] = i;
             return r;

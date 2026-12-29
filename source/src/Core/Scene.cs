@@ -874,7 +874,7 @@ namespace DMNoteKeyViewer.Core
                         if (size == null || size[0] <= 0) continue;
                         float rx, ry, rw, rh;
                         def.Place(t, out rx, out ry, out rw, out rh);
-                        bool moves = res.Extension == "gif" || res.Extension == "webp"; // 여러 장짜리는 크게 안 만들어요 (메모리)
+                        bool moves = AnimCodec.Moves(res.Data); // 여러 장짜리는 크게 안 만들어요 (메모리)
                         float sk = (moves ? Scale : Detail) * maxScale, wantW = rw * sk, wantH = rh * sk;
                         if (!moves) { float cap = Cap(Math.Min(size[0], wantW), Math.Min(size[1], wantH)); wantW = Math.Min(size[0], wantW) * cap; wantH = Math.Min(size[1], wantH) * cap; }
                         int tw = (int)Math.Ceiling(Math.Min(size[0], moves ? Math.Min(2048f, wantW) : wantW) - 0.01f);

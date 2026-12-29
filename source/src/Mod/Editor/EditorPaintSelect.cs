@@ -244,7 +244,9 @@ namespace DMNoteKeyViewer
         {
             if (selMask == null || !LayerOn()) return;
             var was = paint.Cur.Shape;
-            if (!paint.EraseSel(selMask)) { Toast(Loc.F("고른 곳에 {0}의 그림이 없어요", paint.Cur.Name)); return; }
+            var sel = selMask; bool did = paint.EraseSel(sel);
+            if (AllFrames(q => q.EraseSel(sel)) > 0 && !did) return;
+            if (!did) { Toast(Loc.F("고른 곳에 {0}의 그림이 없어요", paint.Cur.Name)); return; }
             if (was != null) TurnedNote(was);
         }
 

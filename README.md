@@ -59,6 +59,7 @@ DM Note에서 내보낸 키뷰어 프리셋(.json)을 읽어서 게임 화면 �
 | 편집 창 | 그룹 / 그룹 풀기 / 레이어 잠금 | Ctrl+G / Ctrl+Shift+G / Ctrl+L |
 | 편집 창 | 기능 검색 / 3D 보기 | Ctrl+F / 없음 |
 | 그림판 | 붓 굵기 / 전부 선택 / 선택 풀기 | [ ] / Ctrl+A / Ctrl+D |
+| 그림판 | GIF 이전 장면 / 다음 장면 / 재생 | , / . / Space |
 | 그림판 | 펜·지우개·도형 같은 도구 16개 | 없음 (원하는 키로) |
 
 ### 편집 화면
@@ -78,6 +79,7 @@ Ctrl+F10 → [프리셋] → [편집 열기]로 DM Note의 편집 화면을 참�
 
 ### 그림판·3D 보기
 - 그림판: 펜, 스크래치 붓, 페인트, 픽셀 찍기, 지우개, 도형, 텍스트, 흐림, 모자이크, 누끼 따기, 자르기, 부분 선택(옮기기·크기·다른 레이어로), 이미지 불러오기, 레이어, 배경 색·이미지
+- GIF 장면 편집: 모든 장면을 보면서 하나씩, 또는 한꺼번에 고치고 다시 움직이는 이미지로 쓰거나 GIF 파일로 저장 (재생, 복제, 삭제, 순서, 보이는 시간)
 - 이미 있는 이미지 밖으로 더 그리면 적용할 때 상자도 같이 커지기 (돌려 놓은 이미지도)
 - 그린 그림은 이미지로 넣거나 키로 만들거나, 키에 붙일 수 있어요
 - 3D 보기: 요소들이 쌓인 순서를 돌려 보면서 바꿔요 (편집 창에서만)
@@ -183,6 +185,7 @@ All of them can be changed in Ctrl+F10 → [Shortcuts]. Press Backspace to leave
 | Editor | Group / ungroup / lock layer | Ctrl+G / Ctrl+Shift+G / Ctrl+L |
 | Editor | Setting search / 3D view | Ctrl+F / None |
 | Paint | Brush size / select all / clear selection | [ ] / Ctrl+A / Ctrl+D |
+| Paint | GIF previous frame / next frame / play | , / . / Space |
 | Paint | 16 tools such as pen, eraser and shapes | None (pick your own) |
 
 ### Editor
@@ -202,6 +205,7 @@ You can also open it with Ctrl+F10 → [Preset] → [Open editor]. It runs insid
 
 ### Paint editor and 3D view
 - Paint editor: pen, scratch brush, fill, pixel drawing, eraser, shapes, text, blur, mosaic, background removal, cutting, partial selection (move, resize, send to another layer), importing images, layers, backdrop color or image
+- GIF frame editing: see every frame, edit them one by one or all at once, then use the result as an animated image again or save it as a GIF file (play, duplicate, delete, reorder, change duration)
 - A drawing can be added as an image, turned into a key, or attached to a key
 - Draw past the edge of an existing image and its box grows to fit when you apply (rotated images too)
 - 3D view: rotate the stacked elements to see their order, and change it (editor only)

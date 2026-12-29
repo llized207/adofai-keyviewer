@@ -32,6 +32,9 @@ namespace DMNoteKeyViewer.Core
             MarkAll();
         }
 
+        /// <summary>px를 복사하지 않고 그대로 써요 (다른 데서 안 쓰는 그림일 때). 되살릴 원본은 없어요.</summary>
+        internal PaintDoc(byte[] px, int w, int h) { W = w; H = h; Px = px; MarkAll(); }
+
         public bool HasOriginal { get { return orig != null; } }
         public byte[] Original { get { return orig; } }
 
@@ -965,6 +968,13 @@ namespace DMNoteKeyViewer.Core
 
         // ── 마무리 ──
         /// <summary>보이는 픽셀이 있는 네모. 다 비었으면 false.</summary>
+        public bool Bounds(out int x0, out int y0, out int x1, out int y1) { return new View(Px, W, H).Bounds(out x0, out y0, out x1, out y1); }
+
+        /// <summary>복사하지 않고 그림을 들여다봐요.</summary>
+        public struct View
+        {
+        readonly byte[] Px; readonly int W, H;
+        public View(byte[] px, int w, int h) { Px = px; W = w; H = h; }
         public unsafe bool Bounds(out int x0, out int y0, out int x1, out int y1)
         {
             x0 = W; y0 = H; x1 = 0; y1 = 0;
@@ -979,6 +989,7 @@ namespace DMNoteKeyViewer.Core
                     if (y < y0) y0 = y; y1 = y + 1;
                 }
             return x1 > x0;
+        }
         }
 
         /// <summary>네모 부분만 PNG로.</summary>
@@ -1043,10 +1054,10 @@ namespace DMNoteKeyViewer.Core
             return ms.ToArray();
         }
 
-        static void Put(byte[] b, int at, int v) { b[at] = (byte)(v >> 24); b[at + 1] = (byte)(v >> 16); b[at + 2] = (byte)(v >> 8); b[at + 3] = (byte)v; }
+        internal static void Put(byte[] b, int at, int v) { b[at] = (byte)(v >> 24); b[at + 1] = (byte)(v >> 16); b[at + 2] = (byte)(v >> 8); b[at + 3] = (byte)v; }
 
         static uint[] crcTable;
-        static void Chunk(Stream s, string type, byte[] d, int n)
+        internal static void Chunk(Stream s, string type, byte[] d, int n)
         {
             if (crcTable == null)
             {

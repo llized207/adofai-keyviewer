@@ -143,7 +143,7 @@ namespace DMNoteKeyViewer
             if (w == null || w.ov == null) return;
             try
             {
-                if (IsOpen) { if (w.paint != null && w.paint.Dirty) w.SavePaint(); w.CommitEditIfAny(); }
+                if (IsOpen) { if (w.paint != null && w.PaintDirty) w.SavePaintNow(); w.CommitEditIfAny(); }
                 string err;
                 if (w.ov.HasUnsavedEdits && later) { w.ov.SavePresetLater(x => { if (x != null) Main.Log("끌 때 저장하지 못했어요: " + x); }); return; }
                 if (w.ov.HasUnsavedEdits && !w.ov.SavePreset(out err)) Main.Log("끌 때 저장하지 못했어요: " + err);
@@ -1057,9 +1057,10 @@ namespace DMNoteKeyViewer
         {
             if (toast == null || InputHook.Now > toastUntil) return;
             float w = Mathf.Min(Ui.TextWidth(toast, 12, false) + 28, WW - 16);
-            var r = Ui.R(WW / 2 - w / 2, 388 + DY, w, 30);
+            float y = paint != null && anim != null ? WH - 30 - StripH - 38 : 388 + DY; // 장면 줄을 안 가리게
+            var r = Ui.R(WW / 2 - w / 2, y, w, 30);
             Ui.Box(r, Ui.Hex("#2c2c30"), 8, Ui.PopupBorder, 1);
-            Ui.TextFit(Ui.R(WW / 2 - w / 2 + 8, 388 + DY, w - 16, 30), toast, 12, Ui.Value, TextAnchor.MiddleCenter);
+            Ui.TextFit(Ui.R(WW / 2 - w / 2 + 8, y, w - 16, 30), toast, 12, Ui.Value, TextAnchor.MiddleCenter);
         }
 
         void OnDestroy()

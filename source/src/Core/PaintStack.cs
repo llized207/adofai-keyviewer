@@ -29,10 +29,11 @@ namespace DMNoteKeyViewer.Core
         public bool Dirty { get; private set; }
 
         /// <summary>보이는 레이어를 다 합친 그림 (Compose 뒤).</summary>
-        public readonly byte[] Flat;
+        public byte[] Flat { get { return flat ?? (flat = new byte[W * H * 4]); } }
+        byte[] flat; // 합칠 때 처음 만들어요
         bool all = true;
 
-        public PaintStack(int w, int h) { W = w; H = h; Flat = new byte[w * h * 4]; }
+        public PaintStack(int w, int h) { W = w; H = h; }
 
         /// <summary>둘레에 빈 자리를 더한 새 묶음 (왼·위·오른·아래 px). 레이어·원본·도형은 그대로 옮겨요.</summary>
         public PaintStack Padded(int l, int t, int r, int b)
@@ -61,6 +62,9 @@ namespace DMNoteKeyViewer.Core
         // ── 되돌리기 ──
         sealed class Step { public Func<bool> Undo, Redo; public object Tag; }
         readonly List<Step> undo = new List<Step>(), redo = new List<Step>();
+        /// <summary>한 단계가 쌓일 때마다 / 합친 그림이 바뀔 때마다 하나씩 늘어요.</summary>
+        public int Serial { get; private set; }
+        public int Looks { get; private set; }
         public bool CanUndo { get { return undo.Count > 0 && !Busy; } }
         public bool CanRedo { get { return redo.Count > 0 && !Busy; } }
 
@@ -69,8 +73,11 @@ namespace DMNoteKeyViewer.Core
             undo.Add(new Step { Undo = un, Redo = re, Tag = tag });
             if (undo.Count > 300) undo.RemoveAt(0);
             redo.Clear();
-            Dirty = true;
+            Dirty = true; Serial++;
         }
+
+        /// <summary>복사해서 만든 그림: 손댄 것으로 쳐서 버려지지 않게.</summary>
+        public void Touch() { Dirty = true; }
 
         void Do(Action act, Action back, object tag = null)
         {
@@ -234,6 +241,13 @@ namespace DMNoteKeyViewer.Core
         {
             if (Busy) return;
             startOn = d => d.Begin(t, size, hard, op, c, power, scratch);
+            var pts = new List<float>(); path = pts;
+            LastStrokeAgain = s =>
+            {
+                s.Begin(t, size, hard, op, c, power, every, scratch);
+                for (int i = 0; i + 3 < pts.Count; i += 4) s.Line(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]);
+                s.End();
+            };
             reach = size / 2 + 2 + (t == PaintTool.Blur ? power * 1.6f + 2 : t == PaintTool.Mosaic ? PaintDoc.MosaicBlock(power) : 0); // 옆에서 번져 들어오는 것까지
             stroke = new List<PaintLayer>(); waiting = null;
             if (every) waiting = Layers.FindAll(l => l.Visible && l.Opacity > 0);
@@ -243,6 +257,7 @@ namespace DMNoteKeyViewer.Core
         public void Line(float x0, float y0, float x1, float y1)
         {
             if (stroke == null) return;
+            path.Add(x0); path.Add(y0); path.Add(x1); path.Add(y1);
             if (waiting != null)
                 for (int i = waiting.Count - 1; i >= 0; i--)
                 {
@@ -254,6 +269,9 @@ namespace DMNoteKeyViewer.Core
             if (waiting == null && !inked) inked = Cur.Doc.HasInk(Math.Min(x0, x1) - reach, Math.Min(y0, y1) - reach, Math.Max(x0, x1) + reach, Math.Max(y0, y1) + reach);
         }
         bool inked;
+        List<float> path;
+        /// <summary>방금 그은 획을 다른 그림에 똑같이 (움직이는 이미지의 다른 장면에).</summary>
+        public Action<PaintStack> LastStrokeAgain { get; private set; }
 
         public void End()
         {
@@ -402,6 +420,14 @@ namespace DMNoteKeyViewer.Core
         {
             if (Busy || Layers.Count >= MaxLayers) return false;
             Insert(new PaintLayer { Doc = new PaintDoc(W, H, px), Name = name }, active + 1);
+            return true;
+        }
+
+        /// <summary>다른 그림의 레이어를 맨 위에 똑같이 (크기가 같은 그림끼리).</summary>
+        public bool AddCopy(PaintLayer l, string name)
+        {
+            if (Busy || Layers.Count >= MaxLayers) return false;
+            Insert(new PaintLayer { Doc = new PaintDoc(W, H, l.Doc.Px), Name = name, Visible = true, Opacity = l.Opacity, Shape = l.Shape }, Layers.Count);
             return true;
         }
 
@@ -588,9 +614,10 @@ namespace DMNoteKeyViewer.Core
             }
             if (all) { x0 = y0 = 0; x1 = W; y1 = H; all = false; }
             if (x1 <= x0 || y1 <= y0) return false;
+            Looks++;
             nx0 = Math.Min(nx0, x0); ny0 = Math.Min(ny0, y0); nx1 = Math.Max(nx1, x1); ny1 = Math.Max(ny1, y1);
             int cx = x0, cw = x1 - x0, cy = y0;
-            var show = Layers.FindAll(l => l.Visible && l.Opacity > 0);
+            var show = Layers.FindAll(l => l.Visible && l.Opacity > 0); var Flat = this.Flat;
             Work.Rows(y1 - y0, cw * (show.Count + 1), (r0, r1) =>
             {
                 fixed (byte* fl = Flat)

@@ -1058,3 +1058,23 @@ Ctrl+클릭: 모서리 고르기	Ctrl+click: pick corners	Ctrl+点击：选择�
 정하기	Set	设置	設定
 재시작하는 중이에요	Restarting	正在重启	再起動しています
 화면이 멈춰 보여도 기다려 주세요. 곧 저절로 다시 켜져요	It may look frozen. The game will reopen by itself	画面可能会短暂停住，请稍候，游戏会自动重新打开	画面が止まって見えてもお待ちください。自動で開き直します
+모든 장면에 같이	All frames at once	同步到所有帧	全フレームに反映
+모든 장면에 넣기	Add to all frames	加到所有帧	全フレームに追加
+장면 복제	Duplicate frame	复制帧	フレームを複製
+장면 삭제	Delete frame	删除帧	フレームを削除
+멈춤	Pause	暂停	一時停止
+GIF로 저장	Save as GIF	存为 GIF	GIFで保存
+GIF 만드는 중…	Making the GIF…	正在生成 GIF…	GIFを作成中…
+장면 합치는 중…	Putting frames together…	正在合成各帧…	フレームをまとめています…
+모든 장면을 이 시간으로	Use this duration for all frames	所有帧都用这个时长	全フレームをこの時間に
+모든 장면을 {0}ms로 맞췄어요	All frames now last {0} ms	所有帧已设为 {0}ms	全フレームを{0}msにしました
+마지막 장면은 지울 수 없어요	You can't delete the last frame	最后一帧不能删除	最後のフレームは削除できません
+이제 그리기·지우기·채우기·자르기가 모든 장면에 같이 돼요	Drawing, erasing, filling and cropping now apply to every frame	现在绘制、擦除、填充、裁剪会同时应用到所有帧	描画・消去・塗りつぶし・切り抜きが全フレームに反映されます
+나머지 {0}장면에도 넣었어요 (Ctrl+Z로 되돌리기)	Added to the other {0} frames (Ctrl+Z to undo)	已加到其余 {0} 帧 (Ctrl+Z 撤销)	残りの{0}フレームにも追加しました (Ctrl+Zで元に戻す)
+이미지가 커서 {0}×{1}로 줄여서 열었어요	The image is large, so it was opened at {0}×{1}	图片较大，已缩小为 {0}×{1} 打开	画像が大きいため{0}×{1}に縮小して開きました
+GIF로 저장했어요: {0} ({1})	Saved as GIF: {0} ({1})	已存为 GIF: {0} ({1})	GIFで保存しました: {0} ({1})
+움직이는 이미지로 넣었어요 ({0}장면 · {1})	Applied as an animated image ({0} frames · {1})	已作为动图应用 ({0} 帧 · {1})	動く画像として適用しました ({0}フレーム · {1})
+이전 장면 (GIF)	Previous frame (GIF)	上一帧 (GIF)	前のフレーム (GIF)
+다음 장면 (GIF)	Next frame (GIF)	下一帧 (GIF)	次のフレーム (GIF)
+장면 재생·멈춤 (GIF)	Play/pause frames (GIF)	播放/暂停 (GIF)	再生・一時停止 (GIF)
+모두	All	全部	すべて
