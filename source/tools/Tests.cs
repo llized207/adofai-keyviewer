@@ -944,6 +944,14 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       var csB=new Dictionary<string,int>{{"D",120}}; var csA=new Dictionary<string,int>{{"D",120},{"F",50}}; var csN=new Dictionary<string,int>{{"D",123},{"F",52},{"H",4}}; Func<Dictionary<string,int>,string> csW=csd=>{ var csl=new List<string>(); foreach(var cskv in csd) csl.Add(cskv.Key+cskv.Value); csl.Sort(); return string.Join(" ",csl); };
       var csU=CountShare.Shift(csA,csB,csN); Eq("counts undo", csW(csU), "D123 F2 H4"); Eq("counts redo", csW(CountShare.Shift(csB,csA,csU)), "D123 F52 H4");
     }
+    {
+      Func<CamWatch, float, bool, int> cwRun = (cw, secs, on) => { int c0 = 0; for (float t = 0; t < secs; t += 0.05f) if (cw.Step(0.05f, on)) { c0++; cw.Started(); } return c0; };
+      var cw1 = new CamWatch(); cw1.Started(); Eq("cam never came", cwRun(cw1, 100, false) + "", "0");
+      cwRun(cw1, 5, true); Eq("cam short stall", cwRun(cw1, 2.8f, false) + "", "0"); cwRun(cw1, 1, true); Eq("cam stall", cwRun(cw1, 3.2f, false) + "/" + cw1.Tries, "1/1");
+      Eq("cam slow warm up", cwRun(cw1, 9.5f, false) + "", "0"); Eq("cam gives up", cwRun(cw1, 2000, false) + "/" + cw1.Tries, "5/6");
+      cwRun(cw1, 30, true); OkN("cam still wary", cw1.Tries == 6); cwRun(cw1, 31, true); OkN("cam healthy again", cw1.Tries == 0);
+      var cw2 = new CamWatch(); cw2.Started(); cw2.Step(0.02f, true); OkN("cam game froze", !cw2.Step(30, false) && !cw2.Step(30, false));
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

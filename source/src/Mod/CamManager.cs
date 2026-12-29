@@ -19,39 +19,54 @@ namespace DMNoteKeyViewer
         sealed class Cam
         {
             public WebCamTexture Tex;
-            public float StartedAt, FirstFrameAt = -1, CheckAt = -1, LastUpdate, LastRestart = -100;
-            public bool GotFrame, Warned, Verified;
+            public RenderTexture Hold;     // 다시 켜는 동안 보여줄 마지막 장면
+            public readonly CamWatch Watch = new CamWatch();
+            public float StartedAt, FirstFrameAt = -1;
+            public bool GotFrame, Warned, Verified, Gone; // Gone: 뽑혔어요
             public int Mode;               // 요청 방식 (검은 화면이면 다음 방식으로)
             public string Dev;
         }
 
         static readonly Dictionary<string, Cam> live = new Dictionary<string, Cam>();
+        static readonly Dictionary<string, int> goodMode = new Dictionary<string, int>(); // 영상이 잘 나온 방식 (다시 켤 때 바로 써요)
         static string[] names;
-        static float namesAt = -100;
+        static float namesNext, namesAt;
+        static string defaultDev; // '기본 캠'으로 고른 캠. 켜 둔 동안은 안 바뀌어요
 
-        /// <summary>연결된 캠 이름 (5초마다 새로 읽어요).</summary>
+        /// <summary>
+        /// 연결된 캠 이름. 목록을 읽을 때마다 게임이 잠깐 멈칫할 수 있어서, 편집 창이 열려 있거나 캠이 하나도 없을 때만 가끔 새로 읽어요.
+        /// </summary>
         public static string[] DeviceNames()
         {
-            if (names == null || Time.unscaledTime - namesAt > 5f)
-            {
-                namesAt = Time.unscaledTime;
-                if (!Plat.CameraOk) return names = new string[0];
+            if (names == null || Time.unscaledTime >= namesNext && (names.Length == 0 || EditorWindow.IsOpen)) ReadNames();
+            return names;
+        }
+
+        static void ReadNames()
+        {
+            float t0 = Time.realtimeSinceStartup;
+            names = new string[0];
+            if (Plat.CameraOk)
                 try
                 {
                     var d = WebCamTexture.devices;
-                    names = new string[d.Length];
-                    for (int i = 0; i < d.Length; i++) names[i] = d[i].name;
+                    var l = new string[d.Length];
+                    for (int i = 0; i < d.Length; i++) l[i] = d[i].name;
+                    names = l;
                 }
-                catch (Exception) { names = new string[0]; }
-            }
-            return names;
+                catch (Exception) { }
+            float cost = Time.realtimeSinceStartup - t0;
+            namesAt = Time.unscaledTime + cost;
+            namesNext = namesAt + Mathf.Clamp(cost * 200, 5, 60); // 오래 걸리는 컴퓨터일수록 드물게
         }
 
         static string Resolve(string device)
         {
             if (!string.IsNullOrEmpty(device)) return device;
+            if (defaultDev != null && live.ContainsKey(defaultDev)) return defaultDev;
+            if (names != null && names.Length > 0 && Time.unscaledTime - namesAt > 5) ReadNames(); // 캠을 새로 켤 때는 지금 꽂힌 걸로
             var n = DeviceNames();
-            return n.Length > 0 ? n[0] : null;
+            return defaultDev = n.Length > 0 ? n[0] : null;
         }
 
         static Cam Open(string dev)
@@ -59,7 +74,8 @@ namespace DMNoteKeyViewer
             Cam c;
             if (live.TryGetValue(dev, out c)) return c;
             c = new Cam { Dev = dev };
-            Start(c, 0);
+            int mode;
+            Start(c, goodMode.TryGetValue(dev, out mode) ? mode : 0);
             live[dev] = c;
             return c;
         }
@@ -69,7 +85,9 @@ namespace DMNoteKeyViewer
 
         static void Start(Cam c, int mode)
         {
+            KeepLast(c);
             if (c.Tex != null) { try { c.Tex.Stop(); UnityEngine.Object.Destroy(c.Tex); } catch (Exception) { } }
+            c.Watch.Started();
             c.Mode = mode; c.StartedAt = Time.unscaledTime; c.FirstFrameAt = -1; c.GotFrame = false; c.Warned = false; c.Verified = false;
             if (!Plat.CameraOk) { c.Tex = null; return; }
             try
@@ -77,12 +95,39 @@ namespace DMNoteKeyViewer
                 var m = Modes[mode];
                 c.Tex = m[0] > 0 ? new WebCamTexture(c.Dev, m[0], m[1], m[2]) : new WebCamTexture(c.Dev);
                 c.Tex.hideFlags = HideFlags.DontUnloadUnusedAsset | HideFlags.DontSave; // 곡을 불러올 때 지워지지 않게
+                float t0 = Time.realtimeSinceStartup;
                 c.Tex.Play();
-                c.LastUpdate = Time.unscaledTime;
-                Main.Log("캠 켬: " + c.Dev + " (방식 " + (mode + 1) + ", 재생 " + c.Tex.isPlaying + ")");
+                Main.Log("캠 켬: " + c.Dev + " (방식 " + (mode + 1) + ", 재생 " + c.Tex.isPlaying + ", " + (Time.realtimeSinceStartup - t0).ToString("0.00") + "초)");
             }
             catch (Exception e) { Main.Log("캠을 켜지 못했어요: " + c.Dev + " " + e.Message); c.Tex = null; }
         }
+
+        /// <summary>다시 켜기 전에 마지막 장면을 남겨 둬요 (켜지는 동안 화면이 비어서 깜빡이지 않게).</summary>
+        static void KeepLast(Cam c)
+        {
+            var t = c.Tex;
+            if (t == null || !c.Watch.Fed || t.width <= 16) return;
+            try
+            {
+                if (c.Hold == null || c.Hold.width != t.width || c.Hold.height != t.height)
+                {
+                    DropLast(c);
+                    c.Hold = new RenderTexture(t.width, t.height, 0, RenderTextureFormat.ARGB32) { hideFlags = HideFlags.DontUnloadUnusedAsset | HideFlags.DontSave };
+                }
+                var prev = RenderTexture.active;
+                Graphics.Blit(t, c.Hold);
+                RenderTexture.active = prev;
+            }
+            catch (Exception) { DropLast(c); }
+        }
+
+        static void DropLast(Cam c)
+        {
+            if (c.Hold == null) return;
+            c.Hold.Release(); UnityEngine.Object.Destroy(c.Hold); c.Hold = null;
+        }
+
+        static Texture Last(Cam c) { return c.Hold != null && c.Hold.IsCreated() && !c.Gone ? c.Hold : null; }
 
         /// <summary>영상이 다 검은지 (몇 군데만 읽어요).</summary>
         static bool LooksBlack(WebCamTexture t, out string sample)
@@ -115,7 +160,8 @@ namespace DMNoteKeyViewer
             if (dev == null) return null;
             var c = Open(dev);
             var t = c.Tex;
-            if (t == null) return null;
+            if (c.Gone) return null;
+            if (t == null) return Last(c);
             if (t.width <= 16)
             {
                 if (!c.Warned && Time.unscaledTime - c.StartedAt > 5f)
@@ -123,9 +169,10 @@ namespace DMNoteKeyViewer
                     c.Warned = true;
                     Main.Log("캠 영상이 5초 동안 안 와요: " + dev + " (재생 " + t.isPlaying + ") - 다른 프로그램이 쓰고 있을 수 있어요");
                 }
-                return null;
+                return Last(c);
             }
             if (!c.GotFrame) { c.GotFrame = true; c.FirstFrameAt = Time.unscaledTime; Main.Log("캠 영상 받음: " + dev + " " + t.width + "x" + t.height); }
+            if (!c.Watch.Fed && Last(c) != null) return Last(c); // 새로 켠 캠의 첫 장면이 올 때까지
             return t; // 편집 창도 게임 화면과 똑같이 실시간 (프레임 그대로)
         }
 
@@ -139,22 +186,32 @@ namespace DMNoteKeyViewer
             {
                 if (c.Verified || c.Tex == null || !c.GotFrame || now - c.FirstFrameAt < 1.5f) continue;
                 c.Verified = true;
+                if (goodMode.ContainsKey(c.Dev)) continue; // 이 캠은 이미 확인했어요
                 string sample;
                 bool black = LooksBlack(c.Tex, out sample);
                 Main.Log("캠 영상 확인: " + c.Dev + " 방식 " + (c.Mode + 1) + " 밝기 [" + sample.Trim() + "]" + (black ? " → 검은 화면" : ""));
                 if (black && c.Mode + 1 < Modes.Length) { Start(c, c.Mode + 1); return; }
+                goodMode[c.Dev] = black ? 0 : c.Mode; // 다 검으면 캠을 가려 둔 거라, 다음부터는 바로 처음 방식으로
             }
             // 영상이 멈췄으면 다시 켜요 (곡을 불러오며 게임이 몇 초 멈추면 캠이 끊길 때가 있어요)
             foreach (var c in live.Values)
             {
-                var t = c.Tex;
-                if (t == null) continue;
-                if (t.didUpdateThisFrame) { c.LastUpdate = now; continue; }
-                if (!c.GotFrame || now - c.LastUpdate < 2f || now - c.LastRestart < 4f) continue;
-                c.LastRestart = now;
-                Main.Log("캠 영상이 멈췄어요, 다시 켜요: " + c.Dev + " (재생 " + t.isPlaying + ")");
-                if (!t.isPlaying) { try { t.Play(); c.LastUpdate = now; } catch (Exception) { } }
-                else { Start(c, c.Mode); c.LastRestart = now; return; }
+                if (!c.Watch.Step(Time.unscaledDeltaTime, c.Tex != null && c.Tex.didUpdateThisFrame)) continue;
+                ReadNames();
+                if (Array.IndexOf(names, c.Dev) < 0)
+                {
+                    if (!c.Gone) Main.Log("캠이 빠졌어요: " + c.Dev);
+                    c.Gone = true;
+                    if (c.Dev != defaultDev || names.Length == 0) continue;
+                    defaultDev = null; Keep(lastKeep); return; // 기본 캠이면 남은 캠으로
+                }
+                c.Gone = false;
+                // 또 끊기면 더 가벼운 방식으로 (USB가 못 따라가서 끊기는 캠이 있어요)
+                int mode = c.Watch.Tries > 1 && c.Mode < 2 ? c.Mode + 1 : c.Mode;
+                Main.Log("캠 영상이 멈췄어요, 다시 켜요: " + c.Dev + " (" + c.Watch.Tries + "번째, 방식 " + (mode + 1) + ")");
+                if (goodMode.ContainsKey(c.Dev)) goodMode[c.Dev] = mode;
+                Start(c, mode);
+                return;
             }
         }
 
@@ -170,7 +227,8 @@ namespace DMNoteKeyViewer
             if (dev == null) return "캠 없음";
             if (r != null && !string.IsNullOrEmpty(r.Device) && Array.IndexOf(DeviceNames(), r.Device) < 0) return "이 캠이 연결돼 있지 않아요";
             Cam c;
-            if (live.TryGetValue(dev, out c) && c.Tex != null && c.Tex.width > 16) return "캠 준비 중…";
+            if (live.TryGetValue(dev, out c) && c.Gone) return "이 캠이 연결돼 있지 않아요";
+            if (c != null && c.Tex != null && c.Tex.width > 16) return "캠 준비 중…";
             if (c != null && Time.unscaledTime - c.StartedAt > 4f)
                 return "영상이 안 와요\n다른 프로그램(OBS 등)이 이 캠을 쓰는 중이면\n그 프로그램을 끄거나 다른 캠을 골라 주세요";
             return "캠 켜는 중…";
@@ -192,6 +250,7 @@ namespace DMNoteKeyViewer
                 try
                 {
                     if (c.Tex != null) { c.Tex.Stop(); UnityEngine.Object.Destroy(c.Tex); }
+                    DropLast(c);
                 }
                 catch (Exception) { }
                 Main.Log("캠 끔: " + k);

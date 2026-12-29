@@ -1016,9 +1016,7 @@ namespace DMNoteKeyViewer
                         if (SoundPlayer.Instance != null) SoundPlayer.Instance.Warm(pr, scene.Layout.Keys);
                     }
                     KeepTextures(oldKeys, sceneTag);
-                    CamManager.Keep(scene.CamDevices);
-                    CamManager.KeepVideos(scene.Videos);
-                    CamManager.KeepPuppets(scene.Puppets);
+                    KeepMedia();
                     SceneVersion++;
                     if (openEditorWhenReady) { openEditorWhenReady = false; EditorWindow.Open(); }
                     ApplyToggles();
@@ -1151,6 +1149,15 @@ namespace DMNoteKeyViewer
             if (scene2 != null) { scene2.Dispose(); scene2 = null; }
         }
 
+        /// <summary>지금 보이는 두 탭이 쓰는 캠·영상·버츄얼만 남기고 꺼요.</summary>
+        void KeepMedia()
+        {
+            if (scene == null) return;
+            var cams = new List<string>(scene.CamDevices); var videos = new List<CamRef>(scene.Videos); var puppets = new List<CamRef>(scene.Puppets);
+            if (scene2 != null) { cams.AddRange(scene2.CamDevices); videos.AddRange(scene2.Videos); puppets.AddRange(scene2.Puppets); }
+            CamManager.Keep(cams); CamManager.KeepVideos(videos); CamManager.KeepPuppets(puppets);
+        }
+
         /// <summary>두 번째 탭을 굽기 시작해요 (메인 탭이 다 된 뒤).</summary>
         public void StartSecond()
         {
@@ -1158,11 +1165,11 @@ namespace DMNoteKeyViewer
             var preset = loadedPreset;
             if (scene != null && scene2 != null) SaveCounts(false);
             DropSecond();
-            if (EditorWindow.IsOpen) return; // 편집 중엔 안 보여요 (닫으면 다시 구워요)
-            if (string.IsNullOrEmpty(t2) || preset == null || scene == null || t2 == scene.Layout.TabId) return;
             bool found = false;
-            foreach (var t in preset.Tabs) if (t.Id == t2) found = true;
-            if (!found) return;
+            // 편집 중엔 안 보여요 (닫으면 다시 구워요)
+            if (!EditorWindow.IsOpen && !string.IsNullOrEmpty(t2) && preset != null && scene != null && t2 != scene.Layout.TabId)
+                foreach (var t in preset.Tabs) if (t.Id == t2) found = true;
+            if (!found) { KeepMedia(); return; }
             var pl = Main.GetPlacement(settings.PresetFile, t2);
             float sc2 = Mathf.Max(0.1f, pl.Size * Screen.height / 1080f);
             var gfx = loadedGfx; var cache = bakeCache;
@@ -1185,6 +1192,7 @@ namespace DMNoteKeyViewer
             job2 = null;
             if (scene2 != null) scene2.Dispose();
             scene2 = j.Scene;
+            KeepMedia();
             KeepAfterDrop(scene2, false);
             PushCountsToScene(scene2);
             if (!EditorWindow.IsOpen && loadedGfx != null) loadedGfx.DropDecoded();
