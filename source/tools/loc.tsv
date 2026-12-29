@@ -1078,3 +1078,6 @@ GIF로 저장했어요: {0} ({1})	Saved as GIF: {0} ({1})	已存为 GIF: {0} ({1
 다음 장면 (GIF)	Next frame (GIF)	下一帧 (GIF)	次のフレーム (GIF)
 장면 재생·멈춤 (GIF)	Play/pause frames (GIF)	播放/暂停 (GIF)	再生・一時停止 (GIF)
 모두	All	全部	すべて
+캠 화질	Cam quality	摄像头画质	カメラ画質
+캠 기본값	Cam default	摄像头默认值	カメラの既定値
+한 가지 색만 와요. 캠 화질을 바꿔 보세요	Solid color only. Try another quality	只有单一颜色，请更换画质	単色のみ。画質を変えてください

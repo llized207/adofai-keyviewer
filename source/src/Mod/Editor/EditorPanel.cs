@@ -740,6 +740,15 @@ namespace DMNoteKeyViewer
                 Kind = RK.Dropdown, Label = "캠", Options = Opts(lv.ToArray()),
                 GetS = () => J.Str(el, "device", "") ?? "", SetS = v => { el["device"] = v; Changed(); },
             });
+            if (!video && !screen && devs.Length > 0)
+            {
+                a.Rows.Add(new Row
+                {
+                    Kind = RK.Dropdown, Label = "캠 화질", Options = Opts("자동", "", "1920×1080", "4", "1280×720", "1", "1280×720 60fps", "0", "640×480", "2", "캠 기본값", "3"),
+                    GetS = () => CamManager.Quality(J.Str(el, "device", "")), SetS = v => { CamManager.SetQuality(J.Str(el, "device", ""), v); Main.SaveSettings(); },
+                });
+                if (CamManager.Broken(J.Str(el, "device", ""))) a.Rows.Add(new Row { Kind = RK.Info, Label = "한 가지 색만 와요. 캠 화질을 바꿔 보세요" });
+            }
             if (!screen) a.Rows.Add(new Row
             {
                 Kind = RK.Button, Label = "영상 비율", Suffix = "맞추기",

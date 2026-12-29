@@ -39,3 +39,27 @@ namespace DMNoteKeyViewer.Core
         }
     }
 }
+
+namespace DMNoteKeyViewer.Core
+{
+    /// <summary>
+    /// 캠이 진짜 영상 대신 빈 화면을 보내는지: 군데군데 뽑은 색으로 봐요.
+    /// 형식이 안 맞는 캠(DroidCam 같은 가상 캠)은 검은색뿐 아니라 초록·주황 한 가지 색으로 채워 보내요. 진짜 캠은 잡티가 있어서 색이 다 똑같지 않아요.
+    /// </summary>
+    public static class CamBlank
+    {
+        public const int Real = 0, Black = 1, Flat = 2;
+
+        /// <summary>rgb: 뽑은 점들의 r, g, b (0~255) 차례로.</summary>
+        public static int Of(int[] rgb)
+        {
+            bool dark = true, flat = true;
+            for (int i = 0; i + 2 < rgb.Length; i += 3)
+            {
+                if ((rgb[i] + rgb[i + 1] + rgb[i + 2]) / 3 > 6) dark = false;
+                for (int k = 0; k < 3; k++) if (Math.Abs(rgb[i + k] - rgb[k]) > 2) flat = false;
+            }
+            return rgb.Length < 6 ? Real : dark ? Black : flat ? Flat : Real;
+        }
+    }
+}

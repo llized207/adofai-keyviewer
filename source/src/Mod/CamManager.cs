@@ -23,6 +23,7 @@ namespace DMNoteKeyViewer
             public readonly CamWatch Watch = new CamWatch();
             public float StartedAt, FirstFrameAt = -1;
             public bool GotFrame, Warned, Verified, Gone; // Gone: 뽑혔어요
+            public bool Flat; public float RecheckAt; public int Rounds; // Flat: 한 가지 색만 와요 (잠시 뒤 다시 봐요)
             public int Mode;               // 요청 방식 (검은 화면이면 다음 방식으로)
             public string Dev;
         }
@@ -74,18 +75,17 @@ namespace DMNoteKeyViewer
             Cam c;
             if (live.TryGetValue(dev, out c)) return c;
             c = new Cam { Dev = dev };
-            int mode;
-            Start(c, goodMode.TryGetValue(dev, out mode) ? mode : 0);
+            Start(c, FirstMode(c));
             live[dev] = c;
             return c;
         }
 
-        // 캠마다 되는 형식이 달라서, 검은 화면만 오면 다음 방식으로 다시 켜요
-        static readonly int[][] Modes = { new[] { 1280, 720, 60 }, new[] { 1280, 720, 30 }, new[] { 640, 480, 30 }, new[] { 0, 0, 0 } };
+        // 캠마다 되는 형식이 달라서, 빈 화면만 오면 다음 방식으로 다시 켜요
+        static readonly int[][] Modes = { new[] { 1280, 720, 60 }, new[] { 1280, 720, 30 }, new[] { 640, 480, 30 }, new[] { 0, 0, 0 }, new[] { 1920, 1080, 30 } };
 
-        static void Start(Cam c, int mode)
+        static void Start(Cam c, int mode, bool hold = true)
         {
-            KeepLast(c);
+            if (hold) KeepLast(c); else DropLast(c);
             if (c.Tex != null) { try { c.Tex.Stop(); UnityEngine.Object.Destroy(c.Tex); } catch (Exception) { } }
             c.Watch.Started();
             c.Mode = mode; c.StartedAt = Time.unscaledTime; c.FirstFrameAt = -1; c.GotFrame = false; c.Warned = false; c.Verified = false;
@@ -129,25 +129,54 @@ namespace DMNoteKeyViewer
 
         static Texture Last(Cam c) { return c.Hold != null && c.Hold.IsCreated() && !c.Gone ? c.Hold : null; }
 
-        /// <summary>영상이 다 검은지 (몇 군데만 읽어요).</summary>
-        static bool LooksBlack(WebCamTexture t, out string sample)
+        /// <summary>빈 화면만 오는지 (25군데만 읽어요). CamBlank의 값.</summary>
+        static int LooksBlank(WebCamTexture t, out string sample)
         {
             sample = "";
             try
             {
-                int w = t.width, h = t.height, bright = 0;
-                for (int yi = 1; yi <= 3; yi++)
-                    for (int xi = 1; xi <= 3; xi++)
+                int w = t.width, h = t.height, n = 0; var rgb = new int[75];
+                for (int yi = 1; yi <= 5; yi++)
+                    for (int xi = 1; xi <= 5; xi++)
                     {
-                        var p = t.GetPixel(w * xi / 4, h * yi / 4);
-                        int v = Mathf.RoundToInt((p.r + p.g + p.b) / 3f * 255);
-                        sample += v + " ";
-                        if (v > 6) bright++;
+                        var p = t.GetPixel(w * xi / 6, h * yi / 6);
+                        rgb[n++] = Mathf.RoundToInt(p.r * 255); rgb[n++] = Mathf.RoundToInt(p.g * 255); rgb[n++] = Mathf.RoundToInt(p.b * 255);
                     }
-                return bright == 0;
+                foreach (int k in new[] { 0, 12, 24 }) sample += rgb[k * 3] + "," + rgb[k * 3 + 1] + "," + rgb[k * 3 + 2] + " ";
+                return CamBlank.Of(rgb);
             }
-            catch (Exception e) { sample = e.Message; return false; }
+            catch (Exception e) { sample = e.Message; return CamBlank.Real; }
         }
+
+        // ── 캠 화질 ── 캠마다 이 컴퓨터에만 저장해요 (프리셋에는 안 들어가요). "" = 자동
+        public static string Quality(string device)
+        {
+            string dev = Resolve(device); var l = Main.Settings.CamModes;
+            if (dev != null && l != null) foreach (var s in l) if (s != null && s.Length > dev.Length + 1 && s.StartsWith(dev + "|", StringComparison.Ordinal)) return s.Substring(dev.Length + 1);
+            return "";
+        }
+
+        public static void SetQuality(string device, string mode)
+        {
+            string dev = Resolve(device);
+            if (dev == null) return;
+            var l = Main.Settings.CamModes ?? (Main.Settings.CamModes = new List<string>());
+            l.RemoveAll(s => s == null || s.StartsWith(dev + "|", StringComparison.Ordinal));
+            if (mode.Length > 0) l.Add(dev + "|" + mode);
+            goodMode.Remove(dev);
+            Cam c;
+            if (live.TryGetValue(dev, out c)) { DropLast(c); c.Rounds = 0; c.RecheckAt = 0; Start(c, FirstMode(c), false); }
+        }
+
+        static bool Fixed(Cam c, out int mode)
+        {
+            return int.TryParse(Quality(c.Dev), out mode) && mode >= 0 && mode < Modes.Length;
+        }
+
+        static int FirstMode(Cam c) { int m; return Fixed(c, out m) || goodMode.TryGetValue(c.Dev, out m) ? m : 0; }
+
+        /// <summary>켜졌는데 한 가지 색으로만 오는 캠인지 (편집 창 안내).</summary>
+        public static bool Broken(string device) { Cam c; string dev = Resolve(device); return dev != null && live.TryGetValue(dev, out c) && c.Flat; }
 
         /// <summary>그리는 쪽: CamRef → 텍스처 (없으면 null). 편집 창도 실시간.</summary>
         public static Texture Get(CamRef r, bool editor, float zoom = 1)
@@ -187,11 +216,24 @@ namespace DMNoteKeyViewer
                 if (c.Verified || c.Tex == null || !c.GotFrame || now - c.FirstFrameAt < 1.5f) continue;
                 c.Verified = true;
                 if (goodMode.ContainsKey(c.Dev)) continue; // 이 캠은 이미 확인했어요
+                string sample; int only;
+                int blank = LooksBlank(c.Tex, out sample); bool pinned = Fixed(c, out only);
+                Main.Log("캠 영상 확인: " + c.Dev + " 방식 " + (c.Mode + 1) + " 색 [" + sample.Trim() + "]" + (blank == CamBlank.Black ? " → 검은 화면" : blank == CamBlank.Flat ? " → 한 가지 색" : ""));
+                c.Flat = blank == CamBlank.Flat;
+                if (blank != CamBlank.Real && !pinned && c.Mode + 1 < Modes.Length) { Start(c, c.Mode + 1, blank == CamBlank.Black); return; }
+                goodMode[c.Dev] = blank == CamBlank.Real ? c.Mode : pinned ? only : 0; // 다 검으면 캠을 가려 둔 거라, 다음부터는 바로 처음 방식으로
+                if (c.Flat && !pinned) { c.RecheckAt = now + 15; c.Rounds++; }
+                if (blank != CamBlank.Real && !pinned) { Start(c, 0, blank == CamBlank.Black); c.Verified = true; return; }
+            }
+            // 휴대폰을 늦게 연결한 캠: 잠시 뒤 다시 보고, 아직도 한 가지 색이면 방식을 처음부터 다시 (플레이 중엔 안 해요, 세 번까지)
+            foreach (var c in live.Values)
+            {
+                if (!c.Flat || c.RecheckAt <= 0 || now < c.RecheckAt || c.Tex == null || c.Tex.width <= 16 || GameState.IsPlaying()) continue;
                 string sample;
-                bool black = LooksBlack(c.Tex, out sample);
-                Main.Log("캠 영상 확인: " + c.Dev + " 방식 " + (c.Mode + 1) + " 밝기 [" + sample.Trim() + "]" + (black ? " → 검은 화면" : ""));
-                if (black && c.Mode + 1 < Modes.Length) { Start(c, c.Mode + 1); return; }
-                goodMode[c.Dev] = black ? 0 : c.Mode; // 다 검으면 캠을 가려 둔 거라, 다음부터는 바로 처음 방식으로
+                c.RecheckAt = 0;
+                if (LooksBlank(c.Tex, out sample) != CamBlank.Flat) { c.Flat = false; continue; }
+                if (c.Rounds < 3) { goodMode.Remove(c.Dev); Start(c, 0, false); return; }
+                c.RecheckAt = now + 15; // 더는 다시 안 켜고, 나아졌는지만 봐요
             }
             // 영상이 멈췄으면 다시 켜요 (곡을 불러오며 게임이 몇 초 멈추면 캠이 끊길 때가 있어요)
             foreach (var c in live.Values)
@@ -207,7 +249,7 @@ namespace DMNoteKeyViewer
                 }
                 c.Gone = false;
                 // 또 끊기면 더 가벼운 방식으로 (USB가 못 따라가서 끊기는 캠이 있어요)
-                int mode = c.Watch.Tries > 1 && c.Mode < 2 ? c.Mode + 1 : c.Mode;
+                int only; int mode = c.Watch.Tries > 1 && c.Mode < 2 && !Fixed(c, out only) ? c.Mode + 1 : c.Mode;
                 Main.Log("캠 영상이 멈췄어요, 다시 켜요: " + c.Dev + " (" + c.Watch.Tries + "번째, 방식 " + (mode + 1) + ")");
                 if (goodMode.ContainsKey(c.Dev)) goodMode[c.Dev] = mode;
                 Start(c, mode);

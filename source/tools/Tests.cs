@@ -955,6 +955,10 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       cwRun(cw1, 30, true); OkN("cam still wary", cw1.Tries == 6); cwRun(cw1, 31, true); OkN("cam healthy again", cw1.Tries == 0);
       var cw2 = new CamWatch(); cw2.Started(); cw2.Step(0.02f, true); OkN("cam game froze", !cw2.Step(30, false) && !cw2.Step(30, false));
     }
+    {
+      Func<int, int, int, int, int[]> cbAll = (r0, g0, b0, noise) => { var o = new int[75]; for (int i = 0; i < 25; i++) { o[i * 3] = r0 + i * noise % 7; o[i * 3 + 1] = g0 + i * noise % 5; o[i * 3 + 2] = b0; } return o; };
+      Eq("cam blank", string.Join(",", new[] { CamBlank.Of(cbAll(0, 0, 0, 0)), CamBlank.Of(cbAll(0, 135, 0, 0)), CamBlank.Of(cbAll(255, 140, 0, 0)), CamBlank.Of(cbAll(0, 0, 0, 1)), CamBlank.Of(cbAll(60, 120, 50, 3)), CamBlank.Of(cbAll(250, 250, 250, 3)) }), "1,2,2,1,0,0");
+    }
     // 움직이는 이미지: 장면 묶음
     {
       Func<int, byte[]> anPic = v => { var p = new byte[20 * 10 * 4]; for (int i = 0; i < p.Length; i += 4) { p[i] = (byte)(v * 40); p[i + 1] = (byte)(i % 80); p[i + 3] = 255; } return p; };
