@@ -71,12 +71,16 @@ namespace DMNoteKeyViewer.Core
             return m;
         }
 
-        /// <summary>DM Note는 다른 프로그램이 보낸(주입된) Shift와 가짜 Shift(스캔코드 554)를 무시해요.</summary>
+        /// <summary>
+        /// 숫자패드를 쓸 때 윈도우가 만드는 가짜 Shift(스캔코드 554)만 무시해요.
+        /// injected로 거르지 말 것 (매크로 시프트가 안 보임). DM Note는 주입된 Shift도 거르지만 여기선 일부러 안 걸러요.
+        /// injected는 안 쓰지만, 다시 거르게 되면 테스트가 잡도록 남겨 뒀어요.
+        /// </summary>
         public static bool ShouldSkip(uint vk, uint scan, bool injected)
         {
             bool isShift = vk == 0x10 || vk == 0xA0 || vk == 0xA1;
             if (!isShift) return false;
-            return injected || scan == 554;
+            return scan == 554;
         }
 
         /// <summary>저수준 키보드 훅 이벤트 하나의 라벨 목록 (대문자).</summary>

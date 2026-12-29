@@ -33,7 +33,10 @@ static class T {
     Eq("End", L(0x23,79,1), "END");
     Eq("Numpad decimal", L(0x6E,83,0), "NUMPAD DELETE");
     Eq("Delete key", L(0x2E,83,1), "DELETE");
-    Eq("skip injected shift", KeyLabels.ShouldSkip(0xA0,42,true).ToString(), "True");
+    Eq("macro LShift", KeyLabels.ShouldSkip(0xA0,0x2A,true) + " " + L(0xA0,0x2A,0x10), "False LEFT SHIFT");
+    Eq("macro RShift", KeyLabels.ShouldSkip(0xA1,0x36,true) + " " + L(0xA1,0x36,0x11), "False RIGHT SHIFT");
+    Eq("macro shift no scan", KeyLabels.ShouldSkip(0xA0,0,true) + " " + KeyLabels.ShouldSkip(0xA1,0,true), "False False");
+    Eq("skip fake shift, injected", KeyLabels.ShouldSkip(0xA0,554,true).ToString(), "True");
     Eq("skip fake shift 554", KeyLabels.ShouldSkip(0xA0,554,false).ToString(), "True");
     Eq("keep real shift", KeyLabels.ShouldSkip(0xA0,42,false).ToString(), "False");
     Eq("display RCtrl", KeyLabels.Display("25"), "RCtrl");
