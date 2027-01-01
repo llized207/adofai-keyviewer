@@ -448,8 +448,8 @@ namespace DMNoteKeyViewer.Core
         public RGBA At(float f, float s)
         {
             float p = Math.Max(0, Math.Min(W, P0 + (P1 - P0) * f)); s = Math.Max(0, Math.Min(H, s));
-            var c = (Glow ? Note.GlowAt(p, s, W, H, Note.BodyAt(p, s, W, H).A) : Note.FillAt(p, s, W, H)).ToStraight();
-            return c.WithAlpha(c.A * NoteBaker.Fade(s, H, Fade));
+            float fade = NoteBaker.Fade(s, H, Fade);
+            return (Glow ? Note.GlowAt(p, s, W, H, Note.BodyAt(p, s, W, H).A).Scale(fade) : Note.Lit(Note.FillAt(p, s, W, H), p, s, W, H, fade)).ToStraight();
         }
     }
 
@@ -496,7 +496,7 @@ namespace DMNoteKeyViewer.Core
             {
                 float s = h - (py + 0.5f) / scale;
                 float fade = Fade(s, h, fadeTop);
-                bool flat = n.BodyGradient == null; // 가로로 색이 안 변하면 줄마다 한 번만
+                bool flat = n.BodyGradient == null && !(n.GlowFull && n.GlowGradient != null); // 가로로 색이 안 변하면 줄마다 한 번만
                 var rowC = flat ? n.FillAt(0, s, w, h) : default(PRGBA);
                 for (int px = 0; px < wp; px++)
                 {
@@ -514,7 +514,7 @@ namespace DMNoteKeyViewer.Core
                             c = new PRGBA(bc.R + c.R * k, bc.G + c.G * k, bc.B + c.B * k, bc.A + c.A * k);
                         }
                     }
-                    t.Body.Set(px, py, c.Scale(fade));
+                    t.Body.Set(px, py, n.GlowFull ? n.Lit(c, p, s, w, h, fade) : c.Scale(fade));
                 }
             }
 
@@ -525,12 +525,12 @@ namespace DMNoteKeyViewer.Core
             {
                 t.CapH = capH;
                 int cp = Math.Max(1, (int)Math.Ceiling(capH * scale));
-                bool horizontalPaint = Slant(n.BodyGradient) && Math.Abs(Math.Cos(n.BodyGradient.Angle * Math.PI / 180.0)) < 0.005;
-                t.BodySlant = Slant(n.BodyGradient) && !horizontalPaint;
+                bool horizontalPaint = !n.GlowFull && Slant(n.BodyGradient) && Math.Abs(Math.Cos(n.BodyGradient.Angle * Math.PI / 180.0)) < 0.005;
+                t.BodySlant = (Slant(n.BodyGradient) || n.GlowFull && Slant(n.GlowGradient)) && !horizontalPaint;
                 // 본체 색이 노트 길이 방향으로 안 바뀌고 불투명하면 테두리까지 한 장에 구워요.
                 // (두 장으로 나누면 안쪽 경계에서 텍스처 보간 때문에 반투명한 줄이 생겨 뒤가 비쳐요)
                 bool solidBody = n.BodyGradient == null || horizontalPaint;
-                bool combined = bw > 0 && solidBody && n.FillAt(w / 2f, h * 0.5f, w, h).A >= 0.999f;
+                bool combined = bw > 0 && solidBody && n.FillAt(w / 2f, h * 0.5f, w, h).A >= 0.999f && !(n.GlowFull && n.GlowGradient != null);
                 t.BodyCapColored = horizontalPaint || combined;
                 t.BodyCap = new Canvas(wp, cp);
                 if (bw > 0 && !combined) t.BorderCap = new Canvas(wp, cp);
@@ -545,7 +545,7 @@ namespace DMNoteKeyViewer.Core
                         float dOuter = Sdf.RoundRect(x, y, 0, 0, w, tall, r) * scale;
                         float covO = Sdf.Cov(dOuter);
                         if (covO <= 0) continue;
-                        PRGBA col = horizontalPaint || combined ? n.FillAt(x, h * 0.5f, w, h) : new PRGBA(1, 1, 1, 1);
+                        PRGBA col = horizontalPaint || combined ? n.Lit(n.FillAt(x, h * 0.5f, w, h), x, h * 0.5f, w, h, 1) : new PRGBA(1, 1, 1, 1);
                         if ((horizontalPaint || combined) && col.A > 1e-4f) col = col.Scale(1f / col.A); // 알파는 틴트로
                         if (combined)
                         {
@@ -554,7 +554,7 @@ namespace DMNoteKeyViewer.Core
                             float dIn = Sdf.RoundRect(x, y, ix, iy, w - ix * 2, tall, Math.Max(0, r - bw)) * scale;
                             float bnd = Math.Max(0, covO - Sdf.Cov(dIn));
                             t.BodyCap.Over(px, py, col, covO);
-                            if (bnd > 0) t.BodyCap.Over(px, py, PRGBA.From(n.BorderColor), bnd);
+                            if (bnd > 0) t.BodyCap.Over(px, py, n.Lit(PRGBA.From(n.BorderColor), x, h * 0.5f, w, h, 1), bnd);
                             continue;
                         }
                         float band = 0;
@@ -626,17 +626,15 @@ namespace DMNoteKeyViewer.Core
             if (coloredCap)
             {
                 // 색은 캡에 구워져 있고, 알파만 (가운데 열 기준)
-                float a = n.FillAt(w / 2f, s, w, h).A;
-                return new RGBA(1, 1, 1, a * fade);
+                return new RGBA(1, 1, 1, n.Lit(n.FillAt(w / 2f, s, w, h), w / 2f, s, w, h, fade).A);
             }
-            var c = n.FillAt(w / 2f, s, w, h).ToStraight();
-            return c.WithAlpha(c.A * fade);
+            return n.Lit(n.FillAt(w / 2f, s, w, h), w / 2f, s, w, h, fade).ToStraight();
         }
 
-        public static RGBA BorderTint(NoteStyle n, float s, float h, float fadeTop)
+        public static RGBA BorderTint(NoteStyle n, float s, float w, float h, float fadeTop)
         {
             s = Math.Max(0, Math.Min(h, s));
-            return n.BorderColor.WithAlpha(n.BorderColor.A * Fade(s, h, fadeTop));
+            return n.Lit(PRGBA.From(n.BorderColor), w / 2f, s, w, h, Fade(s, h, fadeTop)).ToStraight();
         }
 
         public static RGBA GlowTint(NoteStyle n, float s, float w, float h, float fadeTop)

@@ -2370,7 +2370,7 @@ namespace DMNoteKeyViewer.Core
 
         static RGBA CapTint(KeyVis v, TrackGeom t, bool border, float s, float H, float fade)
         {
-            return border ? NoteBaker.BorderTint(v.Note, s, H, fade) : NoteBaker.BodyTint(v.Note, s, t.Width, H, fade, v.TrackTex.BodyCapColored);
+            return border ? NoteBaker.BorderTint(v.Note, s, t.Width, H, fade) : NoteBaker.BodyTint(v.Note, s, t.Width, H, fade, v.TrackTex.BodyCapColored);
         }
 
         /// <summary>편집 창: 이 키의 노트 길 (노트를 껐으면 null).</summary>

@@ -1108,6 +1108,8 @@ namespace DMNoteKeyViewer.Core
             new[] { "이 게임 버전에서는 캠 필터를 쓸 수 없어요", "Camera filters don't work on this game version", "此游戏版本无法使用摄像头滤镜", "このゲームのバージョンでは使えません" },
             new[] { "캠 영상이 없거나 너무 밝거나 어두워서 못 맞췄어요", "Couldn't adjust: no camera picture, or it's too bright or dark", "无法调整：没有画面，或画面过亮或过暗", "調整できません。映像がないか、明るすぎるか暗すぎます" },
             new[] { "지금 화면에 맞췄어요. 색온도·틴트로 더 다듬을 수 있어요", "Matched to the current picture. Fine-tune with Temperature and Tint", "已按当前画面调整，可用色温和色调偏移微调", "今の映像に合わせました。色温度と色かぶりで微調整できます" },
+            new[] { "글로우 적용", "Glow applies to", "发光应用于", "グローの適用" },
+            new[] { "키 전체", "Whole note", "整个音符", "ノーツ全体" },
         };
     }
 }

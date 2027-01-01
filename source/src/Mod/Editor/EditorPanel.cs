@@ -641,6 +641,11 @@ namespace DMNoteKeyViewer
 
             var d = new CardDef();
             d.Rows.Add(Tog("글로우 효과", "noteGlowEnabled", false, el));
+            d.Rows.Add(new Row
+            {
+                Kind = RK.Segment, Label = "글로우 적용", Options = Opts("배경", "edge", "키 전체", "full"),
+                GetS = () => GlowArea.Full(el) ? "full" : "edge", SetS = v => { el[GlowArea.Name] = v; Changed(); },
+            });
             var gc = SingleColor("글로우 색상", el, "noteGlowColor", "noteGlowGradient", RGBA.White, () =>
             {
                 RGBA col;

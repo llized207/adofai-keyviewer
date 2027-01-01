@@ -1035,6 +1035,20 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       float t9,n9;okk&=!CamColor.Auto(new float[300],out t9,out n9);
       Console.WriteLine("cam color "+okk);if(!okk)fail++;
     }
+    { // 글로우 키 전체 = DM Note 셰이더 (본체 + 글로우를 더하고 1에서 자르기)
+      bool okg=true;float worst=0;
+      foreach(var gj in new[]{"\"noteColor\":\"#FFC948\",\"noteGlowColor\":\"#FFC948\",\"noteOpacity\":80,\"noteGlowOpacity\":70","\"noteColor\":\"#3050FF\",\"noteGlowColor\":\"#FF2060\",\"noteOpacity\":35,\"noteGlowOpacity\":40","\"noteColor\":\"#808080\",\"noteOpacity\":100,\"noteGlowOpacity\":100","\"noteGradient\":{\"angle\":45,\"stops\":[{\"color\":\"#FF0000\",\"pos\":0},{\"color\":\"#0000FF80\",\"pos\":1}]},\"noteOpacity\":60,\"noteGlowOpacity\":50"}){
+        var gk=new KeyElement{Raw=(Dictionary<string,object>)Json.Parse("{\"noteGlowEnabled\":true,\"noteGlowSize\":20,\"noteGlowArea\":\"full\","+gj+"}")};var gn=NoteStyle.Resolve(gk);okg&=gn.GlowFull;
+        foreach(float gf in new[]{1f,.7f,.3f,.05f})foreach(float gs0 in new[]{1f,90f,199f})foreach(float gp in new[]{1f,30f,59f}){
+          var gb=gn.BodyAt(gp,gs0,60,200);var gg0=gn.GlowAt(gp,gs0,60,200,gb.A).Scale(gf);var want=new[]{Math.Min(1,gb.R*gf+gg0.R),Math.Min(1,gb.G*gf+gg0.G),Math.Min(1,gb.B*gf+gg0.B),Math.Min(1,gb.A*gf+gg0.A)};
+          var li=gn.Lit(gb,gp,gs0,60,200,gf);float lk=1-li.A;var got=new[]{li.R+gg0.R*lk,li.G+gg0.G*lk,li.B+gg0.B*lk,li.A+gg0.A*lk};
+          for(int i=0;i<4;i++)worst=Math.Max(worst,Math.Abs(got[i]-want[i]));if(li.R>li.A+.001f||li.G>li.A+.001f||li.B>li.A+.001f||li.R<0)okg=false;}}
+      var gy=NoteStyle.Resolve(new KeyElement{Raw=(Dictionary<string,object>)Json.Parse("{\"noteGlowEnabled\":true,\"noteGlowSize\":40,\"noteGlowArea\":\"full\",\"noteColor\":\"#FFC948\",\"noteGlowColor\":\"#FFC948\",\"noteOpacity\":80,\"noteGlowOpacity\":70}")});
+      var gc0=gy.Lit(gy.BodyAt(20,50,40,200),20,50,40,200,1).ToStraight();string ghex=(int)Math.Round(gc0.R*255)+","+(int)Math.Round(gc0.G*255)+","+(int)Math.Round(gc0.B*255)+","+gc0.A;
+      gy=NoteStyle.Resolve(new KeyElement{Raw=(Dictionary<string,object>)Json.Parse("{\"noteGlowEnabled\":true,\"noteGlowSize\":40,\"noteColor\":\"#FFC948\"}")});okg&=!gy.GlowFull;
+      var gr=(Dictionary<string,object>)Json.Parse("{\"keyPositions\":{\"a\":[{},{\"noteGlowArea\":\"edge\",\"subNote\":{}}]}}");GlowArea.Mark(gr,"full");okg&=Json.Write(gr)=="{\"keyPositions\":{\"a\":[{\"noteGlowArea\":\"full\"},{\"noteGlowArea\":\"edge\",\"subNote\":{\"noteGlowArea\":\"full\"}}]}}";
+      okg&=worst<.002f&&ghex=="255,255,98,1";Console.WriteLine("glow full "+okg+" 차이 "+worst+" 노랑 "+ghex);if(!okg)fail++;
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

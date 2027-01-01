@@ -39,7 +39,9 @@ namespace DMNoteKeyViewer.Core
                     return ReadNative(f, h);
                 }
             }
-            return Json.Parse(File.ReadAllText(path)) as Dictionary<string, object>;
+            var root = Json.Parse(File.ReadAllText(path)) as Dictionary<string, object>;
+            GlowArea.Mark(root, "full"); // DM Note에서 온 파일: 글로우가 노트 색까지 밝혀요
+            return root;
         }
 
         static Exception Broken() { return new FormatException(Loc.T("프리셋 파일이 깨졌거나 끝까지 저장되지 않았어요")); }

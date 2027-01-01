@@ -41,6 +41,8 @@ namespace DMNoteKeyViewer.Core
         public Gradient GlowGradient;        // 색 그라데이션 (트랙 고정)
         public bool GlowUseGradientAlpha;
         public float GlowMultiplier = 1f;
+        /// <summary>글로우를 노트 안쪽 색에도 더해요 (DM Note와 같게). 아니면 노트 뒤에만 깔아요.</summary>
+        public bool GlowFull;
         /// <summary>노트 색은 안 칠하고 테두리·빛 번짐만 (노트 이미지만 보일 때).</summary>
         public bool Bare;
 
@@ -82,6 +84,7 @@ namespace DMNoteKeyViewer.Core
             n.Glow = J.Bool(r, "noteGlowEnabled", false);
             n.GlowSize = n.Glow ? Math.Max(0, Math.Min(50, J.Num(r, "noteGlowSize", 10))) : 0;
             if (n.GlowSize <= 0) n.Glow = false;
+            n.GlowFull = n.Glow && GlowArea.Full(r);
             float gop = J.Num(r, "noteGlowOpacity", 70);
             n.GlowOpacityTop = Css.Clamp01(J.Num(r, "noteGlowOpacityTop", gop) / 100f);
             n.GlowOpacityBottom = Css.Clamp01(J.Num(r, "noteGlowOpacityBottom", gop) / 100f);
@@ -118,6 +121,21 @@ namespace DMNoteKeyViewer.Core
                 return BodyGradient.At(p, h - s, w, h).Scale(BodyMultiplier);
             }
             return PRGBA.From(RGBA.Lerp(ColorTop, ColorBottom, flow));
+        }
+
+        /// <summary>
+        /// 노트 안쪽 색 c(페이드 전)에 페이드와, [키 전체]면 글로우까지 더한 색. DM Note는 본체 + 글로우를 그냥 더하고 1에서 잘라요
+        /// (그래서 주황 노트에 주황 글로우를 켜면 밝은 노랑이 돼요).
+        /// 우리는 글로우를 노트 뒤에 먼저 깔기 때문에, 그 위에 겹쳤을 때 딱 그 색이 되는 값을 돌려줘요.
+        /// </summary>
+        public PRGBA Lit(PRGBA c, float p, float s, float w, float h, float fade)
+        {
+            c = c.Scale(fade);
+            if (!GlowFull || Bare) return c;
+            var g = GlowAt(p, s, w, h, BodyAt(p, s, w, h).A).Scale(fade);
+            if (g.A <= 1e-5f) return c;
+            float ta = Math.Min(1, c.A + g.A), a = ta >= 0.9999f || g.A >= 0.9999f ? 1 : (ta - g.A) / (1 - g.A), k = 1 - a;
+            return new PRGBA(Math.Max(0, Math.Min(1, c.R + g.R) - g.R * k), Math.Max(0, Math.Min(1, c.G + g.G) - g.G * k), Math.Max(0, Math.Min(1, c.B + g.B) - g.B * k), a);
         }
 
         /// <summary>실제로 칠할 본체 색 (Bare면 투명).</summary>

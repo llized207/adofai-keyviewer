@@ -17,11 +17,12 @@ class Tex
 {
     public int W, H;
     public byte[] Rgba; // straight, 첫 줄 = 아래 (Unity 순서)
+    public bool Repeat;
 }
 
 class Gfx : IGfx
 {
-    public object Upload(Canvas c) { return new Tex { W = c.W, H = c.H, Rgba = c.ToRgba32(true) }; }
+    public object Upload(Canvas c) { return new Tex { W = c.W, H = c.H, Rgba = c.ToRgba32(true), Repeat = c.Repeat }; }
     public void Free(object tex) { }
     public Img Decode(byte[] data, string ext)
     {
@@ -67,7 +68,8 @@ static class Program
         }
         view = scale;
         var sw = Stopwatch.StartNew();
-        var preset = Preset.Load(File.ReadAllText(presetPath));
+        var preset = Preset.FromRoot(PresetFile.Read(presetPath));
+        if (Environment.GetEnvironmentVariable("JUDGE") != null) foreach (var kv in J.Obj(preset.Root, "keyPositions")) foreach (var o in (List<object>)kv.Value) ((Dictionary<string, object>)o)["judgeColor"] = true;
         Console.WriteLine("탭: " + string.Join(", ", preset.Tabs.ConvertAll(x => x.Id + "(" + x.Name + ")").ToArray()));
         tab = tab ?? preset.DefaultTabId();
         var scene = new Scene(preset, tab, scale, new Gfx());
@@ -115,7 +117,14 @@ static class Program
                 int eq = a.LastIndexOf('='), at = a.LastIndexOf('@');
                 scene.Axis(a.Substring(0, eq), double.Parse(a.Substring(eq + 1, at - eq - 1), CultureInfo.InvariantCulture), double.Parse(a.Substring(at + 1), CultureInfo.InvariantCulture));
             }
+        scene.Spans = new List<Scene.CmdSpan>();
+        var judgeEnv = Environment.GetEnvironmentVariable("JUDGE"); // "A=0,B=3" 판정 색
+        if (!string.IsNullOrEmpty(judgeEnv)) foreach (var q in judgeEnv.Split(',')) scene.ApplyJudge(new[] { q.Split('=')[0] }, int.Parse(q.Split('=')[1]), t);
+        if (Environment.GetEnvironmentVariable("DEMO") != null) { scene.NotesEnabled = false; scene.PreviewNoteKeys = new HashSet<int>(); for (int i = 0; i < 1000; i++) scene.PreviewNoteKeys.Add(i); } // 편집 창 노트 견본
         scene.BuildCommands(t, cmds);
+        // 편집 창 3D 보기 확인용: STACK="yaw,pitch,간격,앞쪽 층을 옆으로" 이면 층마다 비틀어 합성
+        var stackEnv = Environment.GetEnvironmentVariable("STACK");
+        if (stackEnv != null) { Stack(outPath, scene, cmds, view, stackEnv); return 0; }
 
         if (Environment.GetEnvironmentVariable("DUMP_Y") != null)
         {
@@ -129,6 +138,7 @@ static class Program
         var texts = new StringBuilder("[");
         foreach (var c in cmds)
         {
+            if (c.Kind == CmdKind.Texture && c.Extra is QuadMesh) { Quads(outPx, ow, oh, c, (QuadMesh)c.Extra, (Tex)c.Tex, scene.BoundsX, scene.BoundsY, view); continue; }
             if (c.Kind == CmdKind.Texture && c.Extra is TriMesh) { Tris(outPx, ow, oh, c, (TriMesh)c.Extra, scene.BoundsX, scene.BoundsY, view); continue; }
             if (c.Kind == CmdKind.Texture) { if (c.Tex is Tex) Blit(outPx, ow, oh, c, (Tex)c.Tex, scene.BoundsX, scene.BoundsY, view); }
             else
@@ -155,6 +165,46 @@ static class Program
         File.WriteAllText(outPath + ".size", ow + " " + oh);
         Console.WriteLine("명령 " + cmds.Count + "개, 총 " + sw.ElapsedMilliseconds + "ms");
         return 0;
+    }
+
+    static void Stack(string path, Scene scene, List<DrawCmd> cmds, float view, string env)
+    {
+        var a = Array.ConvertAll(env.Split(','), q => float.Parse(q, CultureInfo.InvariantCulture));
+        int ow = (int)a[3], oh = (int)a[4], n = 0;
+        var st = new Stack3D { Dir = Spin.Of(a[0], a[1]), Cx = scene.BoundsX + scene.BoundsW / 2, Cy = scene.BoundsY + scene.BoundsH / 2, Sx = ow / 2f, Sy = oh / 2f, Zoom = view };
+        var o = new float[ow * oh * 4]; int lw = (int)Math.Ceiling(scene.BoundsW * view) + 2, lh = (int)Math.Ceiling(scene.BoundsH * view) + 2;
+        var infos = scene.Elements(); int total = infos.Count;
+        for (int i = 0; i < ow * oh; i++) { o[i * 4] = 0.106f; o[i * 4 + 1] = 0.106f; o[i * 4 + 2] = 0.114f; o[i * 4 + 3] = 1; }
+        scene.Spans.RemoveAll(q => q.Kind < 0);
+        if (st.Behind) { scene.Spans.Reverse(); infos.Reverse(); }
+        foreach (var sp in scene.Spans)
+        {
+            var info = infos[n];
+            if (info.Kind != sp.Kind || info.Index != sp.Index) throw new Exception("순서가 달라요");
+            var L = new float[lw * lh * 4];
+            for (int i = sp.Start; i < sp.End; i++) { var c = cmds[i]; if (c.Kind == CmdKind.Texture && c.Tex is Tex && !(c.Extra is TriMesh)) Blit(L, lw, lh, c, (Tex)c.Tex, scene.BoundsX, scene.BoundsY, view); }
+            var m = st.Layer(((st.Behind ? total - 1 - n : n) - (total - 1) / 2f) * a[2], 0);
+            for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++)
+            {
+                float wx, wy; m.Invert(x + 0.5f, y + 0.5f, out wx, out wy);
+                int k = (y * ow + x) * 4;
+                if (wx >= info.X && wy >= info.Y && wx <= info.X + info.W && wy <= info.Y + info.H && info.Rotation == 0)
+                {
+                    float e = 1.2f / view;
+                    if (wx < info.X + e || wy < info.Y + e || wx > info.X + info.W - e || wy > info.Y + info.H - e) for (int q = 0; q < 3; q++) o[k + q] = o[k + q] * 0.75f + 0.25f;
+                }
+                float fx = (wx - scene.BoundsX) * view - 0.5f, fy = (wy - scene.BoundsY) * view - 0.5f; int ix = (int)Math.Floor(fx), iy = (int)Math.Floor(fy);
+                if (ix < 0 || iy < 0 || ix + 1 >= lw || iy + 1 >= lh) continue;
+                fx -= ix; fy -= iy; float al = 0; int p = (iy * lw + ix) * 4;
+                var v = new float[4];
+                for (int q = 0; q < 4; q++) v[q] = (L[p + q] * (1 - fx) + L[p + 4 + q] * fx) * (1 - fy) + (L[p + lw * 4 + q] * (1 - fx) + L[p + lw * 4 + 4 + q] * fx) * fy;
+                al = v[3]; for (int q = 0; q < 3; q++) o[k + q] = v[q] + o[k + q] * (1 - al);
+            }
+            n++;
+        }
+        var raw = new byte[ow * oh * 3];
+        for (int i = 0; i < ow * oh; i++) for (int q = 0; q < 3; q++) raw[i * 3 + q] = (byte)Math.Max(0, Math.Min(255, o[i * 4 + q] * 255));
+        File.WriteAllBytes(path + ".rgb", raw); Console.WriteLine("층 " + n);
     }
 
     // Unity GUI.DrawTextureWithTexCoords + GUIUtility.RotateAroundPivot 와 같은 합성 (straight alpha 블렌드)
@@ -188,6 +238,7 @@ static class Program
                 Sample(tex, u, v, out r, out g, out b, out a);
                 var tn = c.Tint;
                 if (c.VGrad) { float f = ly / c.H; tn = new RGBA(tn.R + (c.Tint2.R - tn.R) * f, tn.G + (c.Tint2.G - tn.G) * f, tn.B + (c.Tint2.B - tn.B) * f, tn.A + (c.Tint2.A - tn.A) * f); }
+                if (c.Extra is NoteRamp) tn = ((NoteRamp)c.Extra).At(lx / c.W, c.SA + (c.SB - c.SA) * ly / c.H);
                 r *= tn.R; g *= tn.G; b *= tn.B; a *= tn.A;
                 int o = (py * ow + px) * 4;
                 float k = 1 - a;
@@ -232,6 +283,54 @@ static class Program
         }
     }
 
+    // SceneRenderer.GlQuads와 같은 자리에 (화면 픽셀 맞추기 포함) 삼각형 두 개씩. 겹치는 변은 한 번만 칠해요 (왼쪽·위쪽 규칙)
+    static void Quads(float[] dst, int ow, int oh, DrawCmd c, QuadMesh m, Tex tex, float bx, float by, float view)
+    {
+        double rad = c.Rotation * Math.PI / 180.0; float cs = (float)Math.Cos(rad), sn = (float)Math.Sin(rad);
+        float x0 = (c.X - bx) * view, y0 = (c.Y - by) * view, kx = view;
+        if (c.Rotation == 0 && m.Right > m.Left)
+        {
+            float l = x0 + m.Left * view, r = x0 + m.Right * view;
+            float pl = m.Cover ? (float)Math.Floor(l + 0.01f) : (float)Math.Round(l), pr = m.Cover ? (float)Math.Ceiling(r - 0.01f) : pl + (float)Math.Round(r - l);
+            if (pr <= pl) pr = pl + 1;
+            kx = (pr - pl) / (m.Right - m.Left); x0 = pl - m.Left * kx;
+        }
+        float pvx = (c.PivotX - bx) * view, pvy = (c.PivotY - by) * view;
+        var X = new float[4]; var Y = new float[4];
+        for (int i = 0; i + 3 < m.Count; i += 4)
+        {
+            for (int k = 0; k < 4; k++)
+            {
+                float px = x0 + m.X[i + k] * kx, py = y0 + m.Y[i + k] * view, dx = px - pvx, dy = py - pvy;
+                X[k] = c.Rotation == 0 ? px : pvx + dx * cs - dy * sn; Y[k] = c.Rotation == 0 ? py : pvy + dx * sn + dy * cs;
+            }
+            for (int half = 0; half < 2; half++)
+            {
+                int a = 0, b = half == 0 ? 1 : 2, d = half == 0 ? 2 : 3;
+                float area = (X[b] - X[a]) * (Y[d] - Y[a]) - (Y[b] - Y[a]) * (X[d] - X[a]);
+                if (Math.Abs(area) < 1e-9f) continue;
+                if (area < 0) { int q = b; b = d; d = q; area = -area; }
+                int ax = Math.Max(0, (int)Math.Floor(Math.Min(X[a], Math.Min(X[b], X[d])))), ex = Math.Min(ow - 1, (int)Math.Ceiling(Math.Max(X[a], Math.Max(X[b], X[d]))));
+                int ay = Math.Max(0, (int)Math.Floor(Math.Min(Y[a], Math.Min(Y[b], Y[d])))), ey = Math.Min(oh - 1, (int)Math.Ceiling(Math.Max(Y[a], Math.Max(Y[b], Y[d]))));
+                for (int py = ay; py <= ey; py++)
+                    for (int px = ax; px <= ex; px++)
+                    {
+                        float sx = px + 0.5f, sy = py + 0.5f;
+                        float w0 = Edge(X[b], Y[b], X[d], Y[d], sx, sy), w1 = Edge(X[d], Y[d], X[a], Y[a], sx, sy), w2 = Edge(X[a], Y[a], X[b], Y[b], sx, sy);
+                        if (!In(w0, X[b], Y[b], X[d], Y[d]) || !In(w1, X[d], Y[d], X[a], Y[a]) || !In(w2, X[a], Y[a], X[b], Y[b])) continue;
+                        w0 /= area; w1 /= area; w2 /= area;
+                        float cr, cg, cb, ca, u = m.U[i + a] * w0 + m.U[i + b] * w1 + m.U[i + d] * w2, v = m.V[i + a] * w0 + m.V[i + b] * w1 + m.V[i + d] * w2;
+                        Sample(tex, u, v, out cr, out cg, out cb, out ca);
+                        ca *= (m.A[i + a] * w0 + m.A[i + b] * w1 + m.A[i + d] * w2) * c.Tint.A;
+                        int o = (py * ow + px) * 4; float k = 1 - ca;
+                        dst[o] = cr * ca + dst[o] * k; dst[o + 1] = cg * ca + dst[o + 1] * k; dst[o + 2] = cb * ca + dst[o + 2] * k; dst[o + 3] = ca + dst[o + 3] * k;
+                    }
+            }
+        }
+    }
+    static float Edge(float x0, float y0, float x1, float y1, float x, float y) { return (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0); }
+    static bool In(float w, float x0, float y0, float x1, float y1) { return w > 0 || w == 0 && (y1 < y0 || y1 == y0 && x1 > x0); }
+
     static void BlitAffine(float[] dst, int ow, int oh, DrawCmd c, Tex tex, float bx, float by, float view)
     {
         float det = c.A * c.D - c.B * c.C;
@@ -270,7 +369,7 @@ static class Program
             for (int i = 0; i < 2; i++)
             {
                 float w = (i == 0 ? 1 - fx : fx) * (j == 0 ? 1 - fy : fy);
-                int xx = Math.Max(0, Math.Min(t.W - 1, x0 + i)), yy = Math.Max(0, Math.Min(t.H - 1, y0 + j));
+                int xx = t.Repeat ? ((x0 + i) % t.W + t.W) % t.W : Math.Max(0, Math.Min(t.W - 1, x0 + i)), yy = t.Repeat ? ((y0 + j) % t.H + t.H) % t.H : Math.Max(0, Math.Min(t.H - 1, y0 + j));
                 int o = (yy * t.W + xx) * 4;
                 r += t.Rgba[o] / 255f * w; g += t.Rgba[o + 1] / 255f * w; b += t.Rgba[o + 2] / 255f * w; a += t.Rgba[o + 3] / 255f * w;
             }

@@ -179,7 +179,7 @@ namespace DMNoteKeyViewer
                 Preset.MarkCurrent(root, Tab);
                 CursorTree.Export(root);
                 root = settings.ExportCounts ? ov.WithCounts(root) : WithoutCounts(root);
-                if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) text = Json.Write(Preset.ForSave(root));
+                if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) { GlowArea.Mark(root, "edge"); text = Json.Write(Preset.ForSave(root)); }
                 else pack = PresetFile.Pack(root);
             } // 글로 바꾸는 건 지금 (편집과 겹치지 않게)
             catch (Exception ex) { Toast(Loc.F("내보내지 못했어요: {0}", ex.Message)); return; }
