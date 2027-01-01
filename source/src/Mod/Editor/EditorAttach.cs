@@ -172,7 +172,7 @@ namespace DMNoteKeyViewer
         /// <summary>키의 [꾸미기] 탭: 붙이기, 붙은 것 목록, 누르는 애니메이션.</summary>
         void BuildDecoCards(List<CardDef> cards, Dictionary<string, object> el)
         {
-            if (Multi) { BuildPressCard(cards, el); return; } // 붙이기는 키 하나씩
+            if (Multi) { BuildPressCard(cards, el); CssCard(cards, el); return; } // 붙이기는 키 하나씩
             float cx = J.Num(el, "dx", 0) + J.Num(el, "width", 60) / 2, cy = J.Num(el, "dy", 0) + J.Num(el, "height", 60) / 2;
             var add = new CardDef();
             add.Rows.Add(new Row { Kind = RK.Button, Label = "이미지 붙이기", Suffix = "고르기", Click = () => AddKeyImage(el) });
@@ -192,6 +192,7 @@ namespace DMNoteKeyViewer
                 cards.Add(list);
             }
             BuildPressCard(cards, el);
+            CssCard(cards, el);
         }
 
         /// <summary>파일을 골라 키 가운데에, 키 안에 들어가는 크기로 붙여요.</summary>

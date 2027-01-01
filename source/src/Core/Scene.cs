@@ -191,6 +191,7 @@ namespace DMNoteKeyViewer.Core
         {
             public KeyElement Key;
             public Baked Idle, Active;
+            public double CssAt; public bool CssDown; // CSS 애니메이션: 지금 상태(기본·눌림)가 시작한 때
             public object IdleTex, ActiveTex;
             public Anim IdleAnim, ActiveAnim;
             public FaceStyle IdleFace, ActiveFace;
@@ -382,6 +383,7 @@ namespace DMNoteKeyViewer.Core
             anim = null;
             baked = KeyBaker.Bake(face, k.W, k.H, FaceScale(face, k, img), img, part);
             tex = baked != null ? Up(baked.Canvas) : null;
+            if (baked != null && face.Css != null && face.Css.Loop > 0 && (img == null || !img.Animated)) { anim = CssFrames(face, k, img, baked, tex, part); return; }
             if (baked == null || img == null || !img.Animated) return;
             anim = new Anim { Tex = new object[img.Frames.Length], Delays = img.Delays, Total = img.TotalMs };
             anim.Tex[0] = tex;
@@ -392,6 +394,27 @@ namespace DMNoteKeyViewer.Core
                 return b != null ? b.Canvas : null;
             });
             for (int i = 1; i < img.Frames.Length; i++) anim.Tex[i] = made[i - 1] ?? tex;
+        }
+
+        /// <summary>끝없이 도는 CSS 애니메이션: 한 바퀴를 몇 장으로 나눠 미리 구워 둬요 (장수는 길이와 키 크기에 맞춰).</summary>
+        Anim CssFrames(FaceStyle face, KeyElement k, Img img, Baked first, object tex, int part)
+        {
+            double loop = face.Css.Loop; long size = (long)first.Canvas.W * first.Canvas.H * 4; float s = FaceScale(face, k, img);
+            int n = (int)Math.Max(2, Math.Min(Math.Min(48, Math.Ceiling(loop / 0.05)), Math.Max(2, 6L * 1024 * 1024 / Math.Max(1, size))));
+            var a = new Anim { Tex = new object[n], Delays = new int[n], Total = Math.Max(n, (int)Math.Round(loop * 1000)) }; int w = first.Canvas.W, h = first.Canvas.H;
+            for (int i = 0; i < n; i++) a.Delays[i] = (int)((long)a.Total * (i + 1) / n - (long)a.Total * i / n);
+            a.Tex[0] = tex;
+            var made = UpMany(n - 1, i =>
+            {
+                var b = KeyBaker.Bake(face.Css.At(loop * (i + 1) / n), k.W, k.H, s, img, part); if (b == null) return null;
+                if (b.Canvas.W == w && b.Canvas.H == h) return b.Canvas;
+                // 그림자가 커졌다 작아져도 같은 크기·같은 가운데로
+                var c = new Canvas(w, h); int ox = (b.Canvas.W - w) / 2, oy = (b.Canvas.H - h) / 2;
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int p = x + ox, q = y + oy; if (p >= 0 && q >= 0 && p < b.Canvas.W && q < b.Canvas.H) c.Over(x, y, b.Canvas.At(p, q), 1); }
+                b.Canvas.Release(); return c;
+            });
+            for (int i = 1; i < n; i++) a.Tex[i] = made[i - 1] ?? tex;
+            return a;
         }
 
         /// <summary>프레임 여러 장을 동시에 만들어 올려요. (굽는 중 = texSink가 있을 때만 불러요)</summary>
@@ -556,6 +579,16 @@ namespace DMNoteKeyViewer.Core
         static float Cap(float w, float h) { float k = Math.Min(1f, Math.Min(4096f / Math.Max(1, w), 4096f / Math.Max(1, h))); return Math.Min(k, (float)Math.Sqrt(9e6 / Math.Max(1.0, (double)w * h))); }
 
         /// <summary>이미지가 든 면은 세밀함이 다르면 다시 구워요 (없는 면은 그대로 써요).</summary>
+        /// <summary>CSS로 꾸민 면의 열쇠: 글자색·글자 크기도 면에 쓰일 수 있어서 같이 넣어요 (currentColor, em).</summary>
+        static string CssKey(KeyElement k)
+        {
+            if (k.Css == null) return "";
+            var sb = new System.Text.StringBuilder("css").Append(k.Css.Id).Append('|');
+            foreach (var n in CssParts) { var v = J.Raw(k.Raw, n); if (v != null) sb.Append(n).Append('=').Append(Json.Write(v)).Append(';'); }
+            return sb.Append('|').ToString();
+        }
+        static readonly string[] CssParts = { "className", "fontColor", "activeFontColor", "fontGradient", "activeFontGradient", "fontSize", "activeFontSize", "fontFamily" };
+
         string PicKey(Dictionary<string, object> raw)
         {
             return Detail > Scale && (!string.IsNullOrEmpty(J.Str(raw, "inactiveImage")) || !string.IsNullOrEmpty(J.Str(raw, "activeImage")))
@@ -573,7 +606,7 @@ namespace DMNoteKeyViewer.Core
 
         public Scene(Preset preset, string tabId, float scale, IGfx gfx, BakeCache sharedCache, float detail = 0)
         {
-            this.gfx = gfx;
+            this.gfx = gfx; CssPaint.Decode = gfx.Decode;
             cache = sharedCache ?? new BakeCache();
             ownsCache = sharedCache == null;
             Preset = preset;
@@ -618,7 +651,7 @@ namespace DMNoteKeyViewer.Core
                 };
                 v.Cfg = NoteCfg.ForKey(k.Raw); v.OwnSpeed = !ReferenceEquals(v.Cfg, NoteCfg) && J.Raw(k.Raw, "noteSpeed") != null;
                 v.Fade = NoteBaker.PackFade(v.Cfg.EffFadeTop, v.Cfg.EffFadeBottom); v.Line = LineOf(v.Cfg.KeyDisplayDelayMs);
-                string fk = PicKey(k.Raw) + "face|" + StyleKey(k.Raw, false) + "|" + k.W + "x" + k.H;
+                string fk = CssKey(k) + PicKey(k.Raw) + "face|" + StyleKey(k.Raw, false) + "|" + k.W + "x" + k.H;
                 var kk = k;
                 Later(fk, () =>
                 {
@@ -659,6 +692,7 @@ namespace DMNoteKeyViewer.Core
                 v.Label = v.Text.Text;
                 v.Counter = CounterSettings.Parse(J.Raw(k.Raw, "counter"));
                 v.ActiveCounter = CounterSettings.ParseActive(J.Raw(k.Raw, "counter"));
+                if (k.Css != null) { v.ActiveCounter = CssFace.Apply(v.ActiveCounter ?? v.Counter, k, true); v.Counter = CssFace.Apply(v.Counter, k, false); }
                 keys.Add(v);
                 foreach (var name in k.Names)
                 {
@@ -668,6 +702,7 @@ namespace DMNoteKeyViewer.Core
                 }
             }
 
+            var css = preset.CssFor(tabId);
             // KPS·AVG·MAX·Total 칸 (키와 같은 모양 규칙, 눌림 상태 없음)
             var statList = J.Arr(J.Obj(preset.Root, "statPositions"), tabId);
             if (statList != null)
@@ -683,8 +718,9 @@ namespace DMNoteKeyViewer.Core
                         Rotation = J.Num(raw, "rotation", 0), Z = J.Num(raw, "zIndex", 0),
                     };
                     if (k.W <= 0 || k.H <= 0) continue;
+                    k.Css = css;
                     var v = new KeyVis { Key = k, IsStat = true, StatType = J.Str(raw, "statType", "kps") };
-                    string fk = PicKey(raw) + "stat|" + StyleKey(raw, false) + "|" + k.W + "x" + k.H;
+                    string fk = CssKey(k) + PicKey(raw) + "stat|" + StyleKey(raw, false) + "|" + k.W + "x" + k.H;
                     var kk = k;
                     Later(fk, () =>
                     {
@@ -704,6 +740,7 @@ namespace DMNoteKeyViewer.Core
                     v.Label = dt.Length > 0 ? dt : StatsTracker.Label(v.StatType);
                     v.HasText = true;
                     v.Counter = CounterSettings.Parse(J.Raw(raw, "counter"));
+                    if (k.Css != null) v.Counter = CssFace.Apply(v.Counter, k, false);
                     elems.Add(new Elem { Z = k.Z, Kind = 1, Order = i, Key = v });
                     statVis.Add(v);
                 }
@@ -723,8 +760,9 @@ namespace DMNoteKeyViewer.Core
                         Rotation = J.Num(raw, "rotation", 0), Z = J.Num(raw, "zIndex", 0),
                     };
                     if (k.W <= 0 || k.H <= 0) continue;
+                    k.Css = css; k.CssKind = "graph";
                     var v = new KeyVis { Key = k, IsStat = true, ElemKind = 4, StatType = "graph", Graph = GraphState.Parse(raw) };
-                    string fk = PicKey(raw) + "graph|" + StyleKey(raw, false) + "|" + k.W + "x" + k.H;
+                    string fk = CssKey(k) + PicKey(raw) + "graph|" + StyleKey(raw, false) + "|" + k.W + "x" + k.H;
                     var kk = k;
                     Later(fk, () =>
                     {
@@ -735,6 +773,8 @@ namespace DMNoteKeyViewer.Core
                     }, fb =>
                     {
                         v.IdleFace = v.ActiveFace = fb.IdleFace;
+                        if (fb.IdleFace.Accent.HasValue) v.Graph.Color = fb.IdleFace.Accent.Value;
+                        if (fb.IdleFace.Accent.HasValue) v.Graph.Color = fb.IdleFace.Accent.Value;
                         v.Idle = v.Active = fb.Idle;
                         v.IdleTex = v.ActiveTex = fb.IdleTex;
                         v.IdleAnim = v.ActiveAnim = fb.IdleAnim;
@@ -768,8 +808,9 @@ namespace DMNoteKeyViewer.Core
                         W = kw, H = kh,
                         Rotation = J.Num(raw, "rotation", 0), Z = J.Num(raw, "zIndex", 0),
                     };
+                    k.Css = css; k.CssKind = "knob";
                     var v = new KeyVis { Key = k, IsStat = true, ElemKind = 5, StatType = "knob", Knob = KnobState.Parse(raw0) };
-                    string fk = PicKey(raw) + "knob|" + StyleKey(raw, false) + "|" + k.W + "x" + k.H;
+                    string fk = CssKey(k) + PicKey(raw) + "knob|" + StyleKey(raw, false) + "|" + k.W + "x" + k.H;
                     var kk = k;
                     Later(fk, () =>
                     {
@@ -782,6 +823,8 @@ namespace DMNoteKeyViewer.Core
                     }, fb =>
                     {
                         v.IdleFace = fb.IdleFace; v.ActiveFace = fb.ActiveFace;
+                        if (fb.IdleFace.Accent.HasValue) v.KnobIdleInd = fb.IdleFace.Accent.Value;
+                        if (fb.ActiveFace.Accent.HasValue) v.KnobActiveInd = fb.ActiveFace.Accent.Value;
                         v.Idle = fb.Idle; v.Active = fb.Active;
                         v.IdleTex = fb.IdleTex; v.ActiveTex = fb.ActiveTex;
                         v.IdleAnim = fb.IdleAnim; v.ActiveAnim = fb.ActiveAnim;
@@ -1313,7 +1356,7 @@ namespace DMNoteKeyViewer.Core
             var face = active ? v.ActiveFace : v.IdleFace;
             if (face == null || face.Shadow == null || face.Invisible) return;
             var k = v.Key;
-            string key = PicKey(k.Raw) + "split|" + v.ElemKind + "|" + StyleKey(k.Raw, false) + "|" + k.W + "x" + k.H + "|" + (active ? 1 : 0);
+            string key = CssKey(k) + PicKey(k.Raw) + "split|" + v.ElemKind + "|" + StyleKey(k.Raw, false) + "|" + k.W + "x" + k.H + "|" + (active ? 1 : 0);
             var kk = k;
             Later(key, () =>
             {
@@ -1337,7 +1380,7 @@ namespace DMNoteKeyViewer.Core
             if (face == null || face.Invisible) return;
             int part = grouped && face.Shadow != null ? 2 : 0; // 그룹이면 그림자는 따로 그려요
             float op = KeyStyle.JudgeOpacity(k.Raw) / 100f; bool exact = v.JudgeExact = KeyStyle.ExactOn(k.Raw);
-            Later(PicKey(k.Raw) + "judge|" + StyleKey(k.Raw, false) + "|" + k.W + "x" + k.H + "|" + part + "|" + op + (exact ? "|x" : ""), () =>
+            Later(CssKey(k) + PicKey(k.Raw) + "judge|" + StyleKey(k.Raw, false) + "|" + k.W + "x" + k.H + "|" + part + "|" + op + (exact ? "|x" : ""), () =>
             {
                 var r = new JudgeBake();
                 var img = decode(face.Image);
@@ -2088,7 +2131,8 @@ namespace DMNoteKeyViewer.Core
                     int jk = PressVisible ? JudgeOf(v) : PreviewJudge >= 0 && v.JudgeTex[PreviewJudge] != null ? PreviewJudge : -1;
                     if (jk >= 0) { b = v.JudgeBaked[jk]; tex = v.JudgeTex[jk]; }
                 }
-                float cx = k.X + k.W / 2f, cy = k.Y + k.H / 2f;
+                float cx = k.X + k.W / 2f, cy = k.Y + k.H / 2f; int from = cmds.Count;
+                if (k.Css != null && v.CssDown != pr) { v.CssDown = pr; v.CssAt = now; }
                 if (b != null && tex != null)
                 {
                     var fc = Tex(tex, k.X - b.PadX, k.Y - b.PadY, b.DrawW, b.DrawH, RGBA.White, k.Rotation, cx, cy);
@@ -2098,7 +2142,42 @@ namespace DMNoteKeyViewer.Core
                 if (v.Graph != null) { AddGraph(v, face, cmds); return; }
                 if (v.Cursor != null) { AddCursor(v, face, now, cmds); return; }
                 if (!face.Invisible) AddTextAndCounter(v, face, now, cmds);
+                if (k.Css != null && (face.OffX != 0 || face.OffY != 0 || face.Opacity < 1)) CssMove(cmds, from, face);
             }
+        }
+
+        /// <summary>CSS: --key-offset-x/y와 opacity는 키 전체(면·글자·안쪽 카운터)에.</summary>
+        static void CssMove(List<DrawCmd> cmds, int from, FaceStyle f)
+        {
+            for (int i = from; i < cmds.Count; i++)
+            {
+                var c = cmds[i]; c.X += f.OffX; c.Y += f.OffY; c.PivotX += f.OffX; c.PivotY += f.OffY;
+                if (f.Opacity < 1) Fade(ref c, f.Opacity);
+                cmds[i] = c;
+            }
+        }
+
+        static void Fade(ref DrawCmd c, float a)
+        {
+            if (a >= 1) return; c.Tint.A *= a;
+            if (c.TextGrad != null) { var g = new Gradient { Angle = c.TextGrad.Angle }; foreach (var s in c.TextGrad.Stops) g.Stops.Add(new GradientStop { Pos = s.Pos, Color = s.Color.WithAlpha(s.Color.A * a) }); c.TextGrad = g; }
+            ShadowSpec first = null, last = null; for (var s = c.Shadow; s != null; s = s.Next) { var n = new ShadowSpec { OffsetX = s.OffsetX, OffsetY = s.OffsetY, Blur = s.Blur, Color = s.Color.WithAlpha(s.Color.A * a), Gradient = s.Gradient }; if (first == null) first = n; else last.Next = n; last = n; }
+            c.Shadow = first;
+            if (c.Line != null) c.Line = new LineSpec { Width = c.Line.Width, Color = c.Line.Color.WithAlpha(c.Line.Color.A * a), Gradient = c.Line.Gradient };
+        }
+
+        /// <summary>CSS로 꾸민 카운터 숫자: 그라데이션·굵기·투명도·애니메이션.</summary>
+        static void CssCounter(KeyVis v, CounterSettings cs, double now, ref DrawCmd c)
+        {
+            if (cs.Grad != null) c.TextGrad = cs.Grad;
+            if (cs.Weight > 0) c.Weight = cs.Weight;
+            float a = cs.Opacity;
+            if (cs.Live != null)
+            {
+                var l = cs.Live(now - v.CssAt); a *= Css.Clamp01(l.Opacity);
+                if (l.M != null && c.TextScale == 1f) { c.X += l.M[4]; c.Y += l.M[5]; c.TextScale = (float)Math.Sqrt(Math.Abs(l.M[0] * l.M[3] - l.M[1] * l.M[2])); } // 숫자가 튀는 중이면 그쪽이 이겨요 (DM Note와 같음)
+            }
+            Fade(ref c, a);
         }
 
         void AddKnob(KeyVis v, double now, List<DrawCmd> cmds)
@@ -2187,7 +2266,7 @@ namespace DMNoteKeyViewer.Core
             string label = face.ShowText && v.HasText ? (v.Label ?? "") : "";
             var ts = v.Text;
             if (v.ActiveText != null && !v.IsStat && Down(v)) { ts = v.ActiveText; if (face.ShowText) label = ts.Text ?? ""; }
-            if (label.Trim().Length == 0) label = "";
+            if (label.Trim().Length == 0 || ts.Opacity <= 0) label = "";
             bool lBold = ts.Weight >= 600;
 
             int count = counterOn ? CountFor(v) : 0;
@@ -2213,8 +2292,9 @@ namespace DMNoteKeyViewer.Core
                 if (label.Length > 0)
                 {
                     var tc = TextCmd(k, k.X, k.Y, k.W, k.H, label, ts.FontSize, lBold, ts.Italic, face.TextColor, ts.FontFamily, ts.Weight);
-                    tc.TextGrad = face.TextGradient;
+                    tc.TextGrad = face.TextGradNow(now);
                     tc.Shadow = ts.Shadow; tc.Line = ts.Line;
+                    Fade(ref tc, ts.Opacity);
                     cmds.Add(tc);
                 }
             }
@@ -2245,15 +2325,17 @@ namespace DMNoteKeyViewer.Core
                 if (label.Length > 0)
                 {
                     var tc2 = TextCmd(k, lx, ly, lm[0], lm[1], label, ts.FontSize, lBold, ts.Italic, face.TextColor, ts.FontFamily, ts.Weight);
-                    tc2.TextGrad = face.TextGradient;
+                    tc2.TextGrad = face.TextGradNow(now);
                     tc2.Shadow = ts.Shadow; tc2.Line = ts.Line;
+                    Fade(ref tc2, ts.Opacity);
                     cmds.Add(tc2);
                 }
                 {
                     var pc = TextCmd(k, cx, cy, cm[0], cm[1], countText, cs.FontSize, cs.Bold, cs.Italic, fill, cs.FontFamily ?? v.Text.FontFamily, cs.Bold ? 700 : 400);
                     pc.TextScale = pop;
                     pc.Shadow = cs.Shadow; pc.Line = cs.Line;
-                    cmds.Add(pc);
+                    if (k.Css != null) CssCounter(v, cs, now, ref pc);
+                    if (pc.Tint.A > 0 || k.Css == null) cmds.Add(pc);
                 }
             }
 
@@ -2271,7 +2353,8 @@ namespace DMNoteKeyViewer.Core
                 var c = TextCmd(k, ax + tx, ay + ty, cm[0], cm[1], countText, cs.FontSize, cs.Bold, cs.Italic, fill, cs.FontFamily ?? v.Text.FontFamily, cs.Bold ? 700 : 400);
                 c.TextScale = pop;
                 c.Shadow = cs.Shadow; c.Line = cs.Line;
-                cmds.Add(c); // 회전은 키 가운데 기준 (기준점을 돌리고 글자도 같이 돌림과 같음)
+                if (k.Css != null) CssCounter(v, cs, now, ref c);
+                if (c.Tint.A > 0 || k.Css == null) cmds.Add(c); // 회전은 키 가운데 기준 (기준점을 돌리고 글자도 같이 돌림과 같음)
             }
         }
 

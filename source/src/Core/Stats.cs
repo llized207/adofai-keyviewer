@@ -25,6 +25,9 @@ namespace DMNoteKeyViewer.Core
         public bool AnimEnabled;
         public ShadowSpec Shadow;  // 숫자 그림자 (이 모드 전용: counter.textShadow)
         public LineSpec Line;      // 숫자 테두리 (이 모드 전용: counter.textOutline)
+        // CSS로 꾸몄을 때: 굵기(0 = Bold대로), 글자 그라데이션, 투명도, 애니메이션
+        public int Weight; public Gradient Grad; public float Opacity = 1; public Func<double, CssLive> Live;
+        internal CounterSettings Copy() { return (CounterSettings)MemberwiseClone(); }
         public Easing AnimEase = Easing.Parse("cubic-bezier(0.25, 0.46, 0.45, 0.94)");
         public float AnimScale = 1.1f;
         public float AnimMs = 300;

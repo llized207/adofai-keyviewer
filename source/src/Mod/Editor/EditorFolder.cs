@@ -21,14 +21,15 @@ namespace DMNoteKeyViewer
     public sealed partial class EditorWindow
     {
         Rect folderAnchor;
-        int folderSub = -1; // 0 = 불러오기, 1 = 내보내기
+        int folderSub = -1; // 0 = 불러오기, 1 = 내보내기, 2 = CSS
         const float FolderW = 150, FolderSubW = 196, FolderRowH = 32;
 
-        static readonly string[] FolderMain = { "불러오기", "내보내기" };
+        static readonly string[] FolderMain = { "불러오기", "내보내기", "커스텀 CSS" };
         static readonly string[][] FolderItems =
         {
             new[] { "전체 불러오기", "현재 탭에 불러오기" },
             new[] { "전체 내보내기", "현재 탭 내보내기", "전체 (DM Note용)", "현재 탭 (DM Note용)" },
+            new[] { "CSS 불러오기", "CSS 내보내기" },
         };
 
         /// <summary>열 때: 이 모드 형식과 DM Note 형식 둘 다.</summary>
@@ -87,7 +88,7 @@ namespace DMNoteKeyViewer
                 Ui.Text(Ui.R(sx + 16, sy + 6 + i * FolderRowH, FolderSubW - 24, FolderRowH - 2), items[i], 12.5f, Ui.Label);
                 if (Ui.Click(r))
                 {
-                    int which = folderSub * 2 + i;
+                    int which = folderSub == 2 ? 10 + i : folderSub * 2 + i;
                     ClosePop();
                     FolderAction(which);
                     return;
@@ -121,6 +122,8 @@ namespace DMNoteKeyViewer
                         Toast(newer != null ? Loc.F("예전 .json을 불러왔어요. 이 모드에서 편집한 건 {0}에 있어요", newer) : Loc.F("불러오는 중… {0}", Path.GetFileName(path)));
                     });
                     break;
+                case 10: LoadCss(); break;
+                case 11: SaveCss(); break;
                 case 1: // 현재 탭에 불러오기
                     FilePicker.OpenFor(dir, PresetFilter, Loc.T("현재 탭에 불러올 프리셋"), path => StartTabImport(path));
                     break;
@@ -332,6 +335,7 @@ namespace DMNoteKeyViewer
             var noteMap = J.Obj(root, "tabNoteOverrides");
             if (noteSet != null) { if (noteMap == null) root["tabNoteOverrides"] = noteMap = new Dictionary<string, object>(); noteMap[Tab] = noteSet; }
             else if (noteMap != null) noteMap.Remove(Tab);
+            Preset.CarryCss(src, from, root, Tab); // 그 탭에 보이던 CSS도
             // 쓰인 이미지·소리·폰트도 가져와요
             CopyUsedResources(src, root, Json.Write(part));
             ov.RegisterEmbedded();

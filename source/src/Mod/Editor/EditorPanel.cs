@@ -264,13 +264,13 @@ namespace DMNoteKeyViewer
             var el = El();
             if (el == null) return cards;
             var built = new List<CardDef>();
-            if (tab == "키" || tab == "칸") BuildFaceCards(built, el, selKind == 1);
+            if (tab == "키" || tab == "칸") { BuildFaceCards(built, el, selKind == 1); if (selKind == 1) CssCard(built, el); }
             else if (tab == "노트") BuildNoteCards(built, el);
             else if (tab == "꾸미기") BuildDecoCards(built, el);
             else if (tab == "카운터") BuildCounterCards(built, el, selKind == 1);
             else if (tab == "캠" || tab == "영상" || tab == "모니터" || tab == "버츄얼") BuildCamCards(built, el);
-            else if (tab == "그래프") BuildGraphCards(built, el);
-            else if (tab == "노브") BuildKnobCards(built, el);
+            else if (tab == "그래프") { BuildGraphCards(built, el); CssCard(built, el); }
+            else if (tab == "노브") { BuildKnobCards(built, el); CssCard(built, el); }
             else if (tab == "커서 트래커") BuildCursorCards(built, el);
             else BuildSpriteCards(built, el);
             if (Multi && (tab == "키" || tab == "칸" || tab == "이미지" || tab == "텍스트" || tab == "캠" || tab == "영상" || tab == "모니터" || tab == "버츄얼" || tab == "그래프" || tab == "노브" || tab == "커서 트래커"))

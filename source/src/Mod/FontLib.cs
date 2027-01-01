@@ -96,6 +96,7 @@ namespace DMNoteKeyViewer
                     if (string.IsNullOrEmpty(name)) continue;
                     list.Add(new Item { Id = J.Str(o, "id"), Name = name, Display = J.Str(o, "displayName", name), Type = type, Css = J.Str(o, "cssContent") });
                 }
+            if (p != null) foreach (var f in p.CssFonts()) list.Add(new Item { Id = "css:" + f.Key, Name = f.Key, Display = f.Key, Type = "web", Css = f.Value });
             return list;
         }
 
@@ -146,8 +147,24 @@ namespace DMNoteKeyViewer
             return e.Font;
         }
 
+        /// <summary>CSS처럼 여러 개를 쉼표로 적은 글꼴: 앞에서부터 쓸 수 있는 첫 번째.</summary>
+        static string First(Preset p, string family)
+        {
+            if (family.IndexOf(',') < 0 && Array.IndexOf(Generic, family.Trim().ToLowerInvariant()) < 0 || Find(p, family) != null) return family;
+            OsFontNames(); var all = osFaces; if (all == null) StartScan();
+            foreach (var one in family.Split(','))
+            {
+                string n = one.Trim().Trim('\'', '"').Trim(), l = n.ToLowerInvariant(); if (n.Length == 0) continue;
+                if (l == "sans-serif" || l == "system-ui" || l == "ui-sans-serif") n = "Malgun Gothic"; else if (l == "serif") n = "Batang"; else if (l == "monospace" || l == "ui-monospace") n = "Consolas"; // 윈도우 크롬의 기본
+                if (Find(p, n) != null || osNames.Contains(n) || all != null && FontFiles.Pick(all, n, 400) != null) return n;
+            }
+            return "Pretendard Variable";
+        }
+        static readonly string[] Generic = { "sans-serif", "serif", "monospace", "system-ui", "ui-sans-serif", "ui-monospace" };
+
         static Entry Resolve(Preset p, string family, int weight)
         {
+            family = First(p, family);
             var it = Find(p, family);
             if (it != null && it.Type == "local")
             {
@@ -377,7 +394,7 @@ namespace DMNoteKeyViewer
         {
             if (string.IsNullOrEmpty(family)) family = "Pretendard Variable";
             var p = Overlay.Instance != null ? Overlay.Instance.CurrentPreset : null;
-            var it = Find(p, family);
+            family = First(p, family); var it = Find(p, family);
             if (it != null && it.Type == "local")
             {
                 var res = EmbeddedFont(p, it.Id);

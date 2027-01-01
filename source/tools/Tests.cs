@@ -1055,6 +1055,60 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       bool okc2=cy3.Speed==500&&cy3.TrackHeight==200&&!cy3.DelayedNote&&J.Num(cy2,"speed",0)==700&&J.Num(cy2,"trackHeight",0)==200&&NoteSettings.Carry(cySrc,"a",J.Raw(cySrc,"noteSettings"))==null;
       Console.WriteLine("carry notes "+okc2);if(!okc2)fail++;
     }
+    // ── 커스텀 CSS ──
+    {
+        Action<string,bool> Cq=(n,b)=>{ if(!b){ fail++; Console.WriteLine("실패 CSS: "+n); } };
+        Func<string,string,string,KeyElement> Ke=(css,cls,extra)=>new KeyElement{ W=60,H=60,Css=CssSheet.Of(css),Raw=(Dictionary<string,object>)Json.Parse("{\"className\":\""+cls+"\""+extra+"}") };
+        Preset pq=Preset.FromRoot((Dictionary<string,object>)Json.Parse("{\"keys\":{\"a\":[\"A\"],\"b\":[\"B\"]},\"keyPositions\":{\"a\":[{}],\"b\":[{}]}}"));
+        Func<KeyElement,bool,FaceStyle> Fq=(kz,a)=>KeyStyle.Resolve(kz,a,pq);
+        Func<RGBA,string> Hx=cz=>Css.ToHex(cz);
+        var fq=Fq(Ke("[data-state='inactive']{--key-bg:#102030;--key-radius:9px;--key-border:2px solid red;--key-text-color:lime}","",",\"backgroundColor\":\"#ffffff\""),false);
+        Cq("변수",Hx(fq.Background.Solid)=="#102030"&&fq.Radius==9&&fq.BorderWidth==2&&Hx(fq.Border.Solid)=="#FF0000"&&Hx(fq.TextColor)=="#00FF00");
+        fq=Fq(Ke("[data-state='inactive']{--key-bg:#102030}","",""),true); Cq("눌림은 그대로",Hx(fq.Background.Solid)=="#FFFFFF");
+        // 우선순위: 명시도, 순서, !important, :where
+        Cq("명시도",Hx(Fq(Ke(".a[data-state]{background:red}[data-state]{background:blue}","a",""),false).Background.Solid)=="#FF0000");
+        Cq("순서",Hx(Fq(Ke("[data-state]{background:red}[data-state]{background:blue}","",""),false).Background.Solid)=="#0000FF");
+        Cq("important",Hx(Fq(Ke("[data-state]{background:red!important}.a[data-state]{background:blue}","a",""),false).Background.Solid)=="#FF0000");
+        Cq("where",Hx(Fq(Ke(":where(.a[data-state]){background:red}div{background:blue}","a",""),false).Background.Solid)=="#0000FF");
+        Cq("is·not",Hx(Fq(Ke("div:is(.q,.a):not(.b){background:red}","a",""),false).Background.Solid)=="#FF0000"&&Hx(Fq(Ke("div:is(.q,.a):not(.b){background:red}","a b",",\"backgroundColor\":\"#010203\""),false).Background.Solid)=="#010203");
+        Cq("hover 없음",Hx(Fq(Ke("div:hover{background:red}","",",\"backgroundColor\":\"#010203\""),false).Background.Solid)=="#010203");
+        // 인라인 먼저
+        var inq=",\"backgroundColor\":\"#010203\",\"useInlineStyles\":true";
+        Cq("인라인",Hx(Fq(Ke("[data-state]{background:red;--key-bg:lime}","",inq),false).Background.Solid)=="#010203"&&Hx(Fq(Ke("[data-state]{background:red!important}","",inq),false).Background.Solid)=="#FF0000");
+        // var 대신값·고리·calc
+        Cq("var",Fq(Ke("[data-state]{--a:var(--b,7px);--c:var(--d);--d:var(--c);border-radius:var(--a)}","",""),false).Radius==7);
+        Cq("calc",Fq(Ke("[data-state]{border-radius:calc((10px + 50%)/2)}","",""),false).Radius==20);
+        Cq("고리",Fq(Ke("[data-state]{--c:var(--d);--d:var(--c);border-radius:var(--c)}","",",\"borderRadius\":5"),false).Radius==5);
+        // 그림자
+        fq=Fq(Ke("[data-state]{box-shadow:0 1px 2px red}","",""),false); Cq("그림자 하나",fq.Shadow!=null&&fq.Shadow.Blur==2&&fq.Css==null);
+        fq=Fq(Ke("[data-state]{box-shadow:0 1px 2px red, inset 0 0 4px 1px rgba(0,0,0,.5)}","",""),false); Cq("그림자 여럿",fq.Shadow==null&&fq.Css.Shadows.Count==2&&fq.Css.Shadows[1].Inset&&fq.Css.Shadows[1].Spread==1);
+        Cq("그림자 끄기",Fq(Ke("[data-state]{box-shadow:none}","",""),false).Shadow==null);
+        // 글자
+        var tq=KeyStyle.ResolveText(Ke("[data-state]{font-size:1.5em;font-weight:900;font-family:'X Y',serif;text-shadow:0 0 3px red,1px 1px blue;text-transform:uppercase}","",",\"displayText\":\"ab\",\"fontSize\":10"));
+        Cq("글자",tq.FontSize==24&&tq.Weight==900&&tq.FontFamily=="'X Y',serif"&&tq.Text=="AB"&&tq.Shadow.OffsetX==1&&tq.Shadow.Next.Blur==3);
+        // 카운터: 변수가 color보다 채우기에서 이겨요 (text-fill)
+        var kq=Ke(".counter{--counter-color:#00ff00;font-size:20px}.a .counter[data-counter-state='active']{--counter-color:red}","a",",\"counter\":{\"enabled\":true}");
+        var c0=CounterSettings.Parse(J.Raw(kq.Raw,"counter")); var cA=CssFace.Apply(c0,kq,true); var cI=CssFace.Apply(c0,kq,false);
+        Cq("카운터",cI.FontSize==20&&Hx(cI.FillIdle)=="#00FF00"&&Hx(cA.FillActive)=="#FF0000"&&c0.FontSize!=20);
+        // 애니메이션
+        var aq=Ke("[data-state]::before{content:'';position:absolute;inset:0;background:red;animation:p 2s linear infinite}@keyframes p{0%{opacity:0}50%{opacity:1}100%{opacity:0}}","","");
+        fq=Fq(aq,false); Cq("움직임",fq.Css.Loop==2&&Math.Abs(fq.Css.At(0.5).Css.Boxes[0].Opacity-0.5f)<0.01f&&fq.Css.At(1).Css.Boxes[0].Opacity>0.99f);
+        fq=Fq(Ke("[data-state]::before{content:'';position:absolute;inset:0;opacity:.3!important;animation:p 2s linear infinite}@keyframes p{0%{opacity:0}100%{opacity:1}}","",""),false); Cq("막힌 애니메이션",fq.Css.Loop==0);
+        fq=Fq(Ke("[data-state]{background:linear-gradient(red,blue,red);background-size:400% 100%;animation:p 9s linear infinite}@keyframes p{0%{background-position:0 0}100%{background-position:400% 0}}","",""),false); Cq("무지개 한 바퀴",Math.Abs(fq.Css.Loop-3)<0.01);
+        // 이상한 입력에도 안 죽어요
+        foreach(var bad in new[]{"}}}{{{","[","a{","::{}","[data-state]{background:url(data:;base64,@@@)}","[data-state]{background:linear-gradient()}","@media{","[data-state]{--a:var(","[data-state]{transform:rotate(;border:;}","/*","[data-state]{background:radial-gradient(at,)}","[data-state]::before{content:'';position:absolute;inset:0;transform:scale(0);background:red}"})
+        { try { var bq=Fq(Ke(bad,"",""),false); var bb=KeyBaker.Bake(bq,60,60,1,null); } catch(Exception ex){ Cq("깨진 CSS "+bad+" "+ex.GetType().Name,false); } }
+        // 탭·전체 순서
+        Func<string,Preset> Pq=s=>Preset.FromRoot((Dictionary<string,object>)Json.Parse("{\"keys\":{\"a\":[],\"b\":[]},\"keyPositions\":{\"a\":[],\"b\":[]},"+s+"}"));
+        var gq="\"customCSS\":{\"content\":\"a{color:red}\"}"; 
+        Cq("꺼짐",Pq("\"useCustomCSS\":false,"+gq).CssFor("a")==null); Cq("전체",Pq("\"useCustomCSS\":true,"+gq).CssFor("a")!=null);
+        Cq("탭 끔",Pq("\"useCustomCSS\":true,"+gq+",\"tabCssOverrides\":{\"a\":{\"enabled\":false}}").CssFor("a")==null);
+        Cq("탭 것",Pq("\"useCustomCSS\":true,"+gq+",\"tabCssOverrides\":{\"a\":{\"content\":\"b{color:red}c{color:red}\"}}").CssFor("a").RuleCount==2);
+        // 탭만 가져오기
+        var sq=Pq("\"useCustomCSS\":true,"+gq); var dq=Pq("\"useCustomCSS\":false,\"customCSS\":{\"content\":\"z{color:red}\"}"); Preset.CarryCss(sq.Root,"a",dq.Root,"b");
+        Cq("가져오기",dq.CssFor("b")!=null&&dq.CssFor("a")==null);
+        dq=Pq("\"useCustomCSS\":true,\"customCSS\":{\"content\":\"z{color:red}\"}"); Preset.CarryCss(Pq("\"useCustomCSS\":false").Root,"a",dq.Root,"b"); Cq("CSS 없는 탭 가져오기",dq.CssFor("b")==null&&dq.CssFor("a")!=null);
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

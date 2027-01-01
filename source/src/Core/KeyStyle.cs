@@ -13,6 +13,7 @@ namespace DMNoteKeyViewer.Core
         public float OffsetX, OffsetY, Blur;
         public RGBA Color;
         public Gradient Gradient; // 있으면 그림자를 그라데이션으로 (요소 상자 기준 각도)
+        public ShadowSpec Next;   // 글자 그림자가 여러 개일 때 (CSS text-shadow): 이것 다음에 위에 겹칠 것
 
         /// <summary>요소 상자 안 (x, y) 자리의 그림자 색 (premultiplied).</summary>
         public PRGBA At(float x, float y, float w, float h) { return Gradient != null ? Gradient.At(x, y, w, h) : PRGBA.From(Color); }
@@ -73,6 +74,18 @@ namespace DMNoteKeyViewer.Core
         public float ImageBrightness = 1f;
         public Paint ImageTint; public float ImageTintMix; // 눌렀을 때 이미지에 입히는 색과 진하기 (검정이면 ImageBrightness로)
 
+        // CSS로 꾸몄을 때
+        public CssLook Css; public float Opacity = 1, OffX, OffY; public RGBA? Accent; // 더 그릴 것 / 전체 투명도 / 자리 옮기기 / 그래프·노브 강조색
+        public double TextLoop; internal Gradient[] TextFrames; internal Func<double, Gradient> TextAt;
+        /// <summary>지금 글자 그라데이션 (CSS로 흐르게 한 것이면 시간에 따라).</summary>
+        public Gradient TextGradNow(double now)
+        {
+            if (TextFrames == null) return TextGradient;
+            int n = TextFrames.Length, i = (int)(now / TextLoop * n % n); if (i < 0) i += n;
+            return TextFrames[i] ?? (TextFrames[i] = TextAt(TextLoop * i / n) ?? TextGradient);
+        }
+        internal object Copy() { return MemberwiseClone(); }
+
         /// <summary>눌렀을 때 색을 입힌 이미지 픽셀 (x, y는 키 상자 안 자리. 투명한 데는 그대로 투명).</summary>
         public PRGBA Tinted(PRGBA c, float x, float y, float w, float h)
         {
@@ -98,6 +111,7 @@ namespace DMNoteKeyViewer.Core
         public float FontSize;
         public int Weight;
         public bool Italic, Underline, Strikethrough;
+        public float Opacity = 1; // CSS로 숨기거나 옅게 한 글자
         public string FontFamily;
         public ShadowSpec Shadow;  // 글자 그림자 (이 모드 전용: textShadow)
         public LineSpec Line;      // 글자 테두리 (이 모드 전용: textOutline)
@@ -262,6 +276,7 @@ namespace DMNoteKeyViewer.Core
             if (f.TextGradient != null && !active) f.TextColor = f.TextGradient.Average();
 
             f.ShowText = !replace;
+            if (k.Css != null) CssFace.Apply(f, k, active);
             return f;
         }
 
@@ -276,6 +291,7 @@ namespace DMNoteKeyViewer.Core
         /// <summary>눌렀을 때 글자 설정. 따로 정한 게 하나도 없으면 null.</summary>
         public static TextStyle ResolveActiveText(KeyElement k)
         {
+            if (k.Css != null) return ResolveText(k, true);
             foreach (var n in TextKeys) if (J.Raw(k.Raw, ActiveName(n)) != null) return ResolveText(k, true);
             return null;
         }
@@ -302,6 +318,7 @@ namespace DMNoteKeyViewer.Core
             bool sp;
             t.Shadow = ParseShadow(J.Raw(r, at("textShadow")), out sp);
             t.Line = LineSpec.Parse(J.Raw(r, at("textOutline")));
+            if (k.Css != null) CssFace.Apply(t, k, active);
             return t;
         }
     }

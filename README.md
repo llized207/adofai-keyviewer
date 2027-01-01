@@ -92,6 +92,7 @@ Ctrl+F10 → [프리셋] → [편집 열기]로 DM Note의 편집 화면을 참�
 - 이미지: 원본 크기·원본 비율로 한 번에 맞추기 (이미지를 넣은 키도), 그림 모양을 따라가는 외곽선·그림자, 회전, 기준점, 포즈, whileHeld / onPress, easing
 - 짚톡: 마이크에 말하는 동안 다른 이미지로 바뀌는 이미지 (말 안 할 때·말할 때 이미지, 튀어 오르기, 감도 조절, 키보드 소리 등을 걸러 내는 잡음 제거. 윈도우만)
 - 노트 글로우: [배경](노트 뒤에만) 또는 [키 전체](노트 색까지 밝게, DM Note와 같은 방식). DM Note 프리셋은 자동으로 [키 전체]
+- 커스텀 CSS: DM Note용 스킨(.css)을 그대로 불러와요. 폴더 버튼 → [커스텀 CSS] 또는 키를 고르고 [꾸미기] 탭. 탭마다 따로 쓸 수 있고, 키마다 클래스 이름을 적을 수 있어요 (`backdrop-filter`, `transition`, 점선 테두리, 인터넷 주소의 그림은 안 돼요)
 - 캠: 캠마다 화질 고르기 (자동이면 화면이 나오는 화질을 스스로 찾아요), 화이트 밸런스(자동 / 색온도·틴트), 밝기·대비·채도·색조, 필터(흑백, 세피아, 빈티지, 선명한 색, 색 반전)
 - 외곽선 추가: 키·KPS 칸·이미지·캠의 원래 외곽선 위에 외곽선을 8개까지 겹치기 (색·그라데이션·두께·바깥으로 나가는 정도를 따로)
 - KPS·AVG·MAX·Total 칸: 이름·숫자 배치(안쪽/바깥), 숫자 색, 숫자 튀는 효과. 누른 횟수는 탭마다 저장
@@ -221,6 +222,7 @@ You can also open it with Ctrl+F10 → [Preset] → [Open editor]. It runs insid
 - Images: one-click actual size or original aspect ratio (also for keys with an image), outline and shadow that follow the picture's shape, rotation, pivot, poses, whileHeld / onPress, easing
 - Talk image: an image that switches to another one while you speak into your microphone (separate images for speaking and not speaking, a jump effect, mic sensitivity, and noise removal that filters out keyboard and other background sounds; Windows only)
 - Note glow: behind the note only, or over the whole note so its color brightens too (the DM Note way). DM Note presets use the whole-note mode automatically
+- Custom CSS: load DM Note skins (.css) as they are. Folder button → [Custom CSS], or select a key and open the [Decorate] tab. It can be set per tab, and each key can have class names (`backdrop-filter`, `transition`, dashed borders and images from web addresses are not supported)
 - Webcam: choose the quality per camera (Auto finds one that actually shows a picture), adjust white balance (auto, or temperature and tint), brightness, contrast, saturation and hue, and apply filters (black & white, sepia, vintage, vivid, inverted)
 - Extra outlines: stack up to 8 outlines on top of the original one on keys, stat boxes, images and cams, each with its own color or gradient, thickness and outward offset
 - KPS, AVG, MAX and Total boxes: label and number layout (inside/outside), number color, number bounce effect. Press counts are saved per tab

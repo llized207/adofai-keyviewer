@@ -205,6 +205,8 @@ namespace DMNoteKeyViewer.Core
         public bool Hidden;
         /// <summary>keyPositions 원본 객체.</summary>
         public Dictionary<string, object> Raw;
+        /// <summary>이 탭의 사용자 CSS (안 쓰면 null)와 요소 종류 (null 키·칸, "graph", "knob").</summary>
+        public CssSheet Css; public string CssKind;
 
         public bool HasName { get { return Names.Count > 0; } }
         /// <summary>동시 입력 (match: "all"): 묶인 키를 모두 눌러야 눌림.</summary>
@@ -247,6 +249,53 @@ namespace DMNoteKeyViewer.Core
             var ov = J.Obj(J.Obj(Root, "tabNoteOverrides"), tabId ?? "");
             if (ov == null || ov.Count == 0) return Notes;
             return NoteSettings.ParseMerged(J.Raw(Root, "noteSettings"), ov);
+        }
+        /// <summary>이 탭에 쓰는 사용자 CSS (DM Note와 같은 순서): 전체 스위치 → 탭 것 → 전체 것. 없으면 null.</summary>
+        public CssSheet CssFor(string tabId)
+        {
+            if (!J.Bool(Root, "useCustomCSS", false)) return null;
+            var t = J.Obj(J.Obj(Root, "tabCssOverrides"), tabId ?? "");
+            if (t != null && !J.Bool(t, "enabled", true)) return null;
+            string s = t != null ? J.Str(t, "content") : null;
+            return CssSheet.Of(!string.IsNullOrEmpty(s) ? s : J.Str(J.Obj(Root, "customCSS"), "content"));
+        }
+
+        /// <summary>
+        /// 다른 프리셋(src)의 탭 from을 dst의 탭 to로 가져올 때: 그 탭에 보이던 CSS도 같이.
+        /// dst의 다른 탭들 모습은 그대로 둬요 (CSS를 꺼 둔 프리셋이면 나머지 탭은 끈 채로).
+        /// </summary>
+        public static void CarryCss(Dictionary<string, object> src, string from, Dictionary<string, object> dst, string to)
+        {
+            Dictionary<string, object> got = null;
+            if (J.Bool(src, "useCustomCSS", false))
+            {
+                var t = J.Obj(J.Obj(src, "tabCssOverrides"), from ?? "");
+                if (t == null || J.Bool(t, "enabled", true)) { var c = t != null && !string.IsNullOrEmpty(J.Str(t, "content")) ? t : J.Obj(src, "customCSS"); string s = J.Str(c, "content"); if (!string.IsNullOrEmpty(s)) got = new Dictionary<string, object> { { "path", J.Str(c, "path") }, { "content", s }, { "enabled", true } }; }
+            }
+            bool on = J.Bool(dst, "useCustomCSS", false); string all = on ? J.Str(J.Obj(dst, "customCSS"), "content") : null; var map = J.Obj(dst, "tabCssOverrides");
+            if (got == null)
+            {
+                if (!on || string.IsNullOrEmpty(all)) { if (map != null) map.Remove(to); return; }
+                if (map == null) dst["tabCssOverrides"] = map = new Dictionary<string, object>();
+                map[to] = new Dictionary<string, object> { { "path", null }, { "content", "" }, { "enabled", false } }; return;
+            }
+            if (on && all == J.Str(got, "content")) { if (map != null) map.Remove(to); return; } // 같은 CSS를 이미 전체에 써요
+            if (map == null) dst["tabCssOverrides"] = map = new Dictionary<string, object>();
+            if (!on)
+            {
+                var keys = J.Obj(dst, "keys");
+                if (keys != null) foreach (var id in keys.Keys) { if (id == to) continue; var o = J.Obj(map, id); if (o == null) map[id] = o = new Dictionary<string, object> { { "path", null }, { "content", "" } }; o["enabled"] = false; }
+                dst["useCustomCSS"] = true;
+            }
+            map[to] = got;
+        }
+
+        /// <summary>CSS의 @font-face 글꼴들 (이름 → 블록).</summary>
+        public IEnumerable<KeyValuePair<string, string>> CssFonts()
+        {
+            if (!J.Bool(Root, "useCustomCSS", false)) yield break;
+            var texts = new List<string> { J.Str(J.Obj(Root, "customCSS"), "content") }; var m = J.Obj(Root, "tabCssOverrides"); if (m != null) foreach (var v in m.Values) texts.Add(J.Str(v, "content"));
+            foreach (var t in texts) { var s = CssSheet.Of(t); if (s != null) foreach (var f in s.Fonts) yield return f; }
         }
         public readonly Dictionary<string, EmbeddedResource> Images = new Dictionary<string, EmbeddedResource>();
         public readonly Dictionary<string, EmbeddedResource> Sounds = new Dictionary<string, EmbeddedResource>();
@@ -660,6 +709,7 @@ namespace DMNoteKeyViewer.Core
             var kl = J.Arr(J.Obj(Root, "keys"), tabId);
             var pl = J.Arr(J.Obj(Root, "keyPositions"), tabId);
             if (kl == null || pl == null) return layout;
+            var css = CssFor(tabId);
 
             for (int i = 0; i < Math.Min(kl.Count, pl.Count); i++)
             {
@@ -675,7 +725,7 @@ namespace DMNoteKeyViewer.Core
                     W = J.Num(raw, "width", 60),
                     H = J.Num(raw, "height", 60),
                     Rotation = J.Num(raw, "rotation", 0),
-                    Hidden = J.Bool(raw, "hidden", false),
+                    Hidden = J.Bool(raw, "hidden", false), Css = css,
                 };
                 k.Z = J.Num(raw, "zIndex", i);
                 if (k.Hidden || k.W <= 0 || k.H <= 0) continue;

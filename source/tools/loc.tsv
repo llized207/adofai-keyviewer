@@ -1101,3 +1101,23 @@ PNG로 저장했어요: {0} ({1})	Saved as PNG: {0} ({1})	已存为 PNG: {0} ({1
 지금 화면에 맞췄어요. 색온도·틴트로 더 다듬을 수 있어요	Matched to the current picture. Fine-tune with Temperature and Tint	已按当前画面调整，可用色温和色调偏移微调	今の映像に合わせました。色温度と色かぶりで微調整できます
 글로우 적용	Glow applies to	发光应用于	グローの適用
 키 전체	Whole note	整个音符	ノーツ全体
+커스텀 CSS	Custom CSS	自定义 CSS	カスタムCSS
+CSS 불러오기	Load CSS	加载 CSS	CSSを読み込む
+CSS 내보내기	Export CSS	导出 CSS	CSSを書き出す
+CSS 범위	CSS applies to	CSS 范围	CSSの範囲
+모든 탭	All tabs	所有标签页	すべてのタブ
+이 탭만	This tab	仅此标签页	このタブのみ
+클래스 이름	Class name	类名	クラス名
+CSS보다 이 창 값 먼저	Panel values over CSS	面板值优先于 CSS	CSSよりこの画面の値を優先
+CSS 파일이 너무 커요	The CSS file is too large	CSS 文件太大	CSSファイルが大きすぎます
+CSS 규칙을 찾지 못했어요	No CSS rules found	未找到 CSS 规则	CSSのルールが見つかりません
+불러온 CSS가 없어요	No CSS loaded	尚未加载 CSS	読み込んだCSSがありません
+CSS를 적용했어요: {0} (규칙 {1}개)	CSS applied: {0} ({1} rules)	已应用 CSS：{0}（{1} 条规则）	CSSを適用しました：{0}（ルール{1}件）
+스킨	Skin	皮肤	スキン
+테마	Theme	主题	テーマ
+내보냈어요: {0}	Exported: {0}	已导出：{0}	書き出しました：{0}
+끄기	Off	关闭	オフ
+인라인 스타일	Inline styles	内联样式	インラインスタイル
+지금 CSS: {0}	Current CSS: {0}	当前 CSS：{0}	現在のCSS：{0}
+이 탭 끄기	Off here	此页关闭	ここはオフ
+바꾸기	Change	更换	変更

@@ -26,6 +26,8 @@ namespace DMNoteKeyViewer.Core
         public static Baked Bake(FaceStyle f, float w, float h, float scale, Img image, int part)
         {
             if (f.Invisible) return null;
+            if (f.Background != null && f.Background.Layered != null) f.Background.Layered.Ready(scale);
+            if (f.Css != null && f.Css.Draws) return CssBaker.Bake(f, w, h, scale, image, part);
             if (f.Pixel > 0) return BakePixel(f, w, h, scale, image, part);
             float pad = 1f / scale * 2f;
             if (f.Shadow != null)
@@ -52,7 +54,7 @@ namespace DMNoteKeyViewer.Core
 
             // 가장자리·모서리에서 떨어진 안쪽은 덮임이 늘 1이라 거리 계산을 건너뛰어요 (결과는 같아요)
             float one = 1f / scale, corner = Math.Max(Math.Max(r, deep), bw + ir) + one, edge1 = Math.Max(bw, deep) + one, far = one + reach;
-            bool solidBg = f.Background != null && f.Background.Grad == null;
+            bool solidBg = f.Background != null && f.Background.Grad == null && f.Background.Layered == null;
             var bgc = solidBg ? PRGBA.From(f.Background.Solid) : default(PRGBA);
             bool noShadow = f.Shadow == null || part == 2;
 

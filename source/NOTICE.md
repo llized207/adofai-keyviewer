@@ -37,6 +37,7 @@ C#(Unity IMGUI)으로 옮겨 쓰고, 얼불춤 안에서 돌아가도록 고쳤�
 | `src/Core/Sprites.cs` | `poseResolver`, `spritePlacement` 규칙 | |
 | `src/Mod/FontLib.cs` | `types/settings/fonts.ts` 내장 폰트 목록 | Unity 글꼴로 불러오기, 자체 글꼴 래스터라이저 |
 | `src/Mod/Editor/*` | 편집 화면 구성(속성 패널, 색 고르기, `GradientAxisOverlay`, 다중 선택, 탭, 폰트 목록, 카운터 설정) | 게임 안 창으로 옮김, 스포이트·마키 선택·회전·스마트 가이드·캠·복사/붙여넣기 등 추가 |
+| `src/Core/CssFace.cs` | `global.css`, `useKeyElementStyles.ts`, `KeyElementContent`, `CountDisplay.tsx` (커스텀 CSS·`--key-*` 변수·속성 값의 순서, 커밋 98d4568) | C#으로 다시 씀. CSS 해석·SVG·칠하기 코드는 새로 만듦 |
 | 그 밖의 파일 | DM Note 동작을 맞추려고 참고한 부분 | UMM 모드용 진입점·설정 화면·자동 업데이트·입력 훅 등은 새로 작성 |
 
 DM Note에서 옮겨 온 부분이 있는 소스 파일에는 맨 위에 수정 사실과 날짜를 적어 두었어요. 그런 표시가 없는 파일은 새로 작성한 거예요.
@@ -93,6 +94,7 @@ Modified by: 라이즈 llized · Dates of modification: 2026-12-19 to 2026-12-20
 | `src/Core/Sprites.cs` | `poseResolver`, `spritePlacement` rules | |
 | `src/Mod/FontLib.cs` | Built-in font list in `types/settings/fonts.ts` | Loads as Unity fonts; own font rasterizer |
 | `src/Mod/Editor/*` | Editor layout (property panel, color picker, `GradientAxisOverlay`, multi-select, tabs, font list, counter settings) | Moved into an in-game window; added eyedropper, marquee selection, rotation, smart guides, cam, copy/paste and more |
+| `src/Core/CssFace.cs` | `global.css`, `useKeyElementStyles.ts`, `KeyElementContent`, `CountDisplay.tsx` (order of custom CSS, `--key-*` variables and panel values; commit 98d4568) | Rewritten in C#; the CSS parser, SVG and paint code are new |
 | Other files | Parts referenced to match DM Note's behavior | The UMM entry point, settings screen, auto-update, input hook and so on were newly written |
 
 Source files containing parts ported from DM Note say at the top that they were modified, and when. Files without that note were newly written.

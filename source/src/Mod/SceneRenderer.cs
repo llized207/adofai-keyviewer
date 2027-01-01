@@ -124,7 +124,11 @@ namespace DMNoteKeyViewer
         /// <summary>글자 그림자 (GL): 흐린 글리프를 옮겨서.</summary>
         void GlShadow(Rect rect, ref DrawCmd c, float s, float opacity, bool rot, Vector2 pv, float cs, float sn)
         {
-            var sh = c.Shadow;
+            for (var sh = c.Shadow; sh != null; sh = sh.Next) GlShadowOne(sh, rect, ref c, s, opacity, rot, pv, cs, sn);
+        }
+
+        void GlShadowOne(ShadowSpec sh, Rect rect, ref DrawCmd c, float s, float opacity, bool rot, Vector2 pv, float cs, float sn)
+        {
             var r2 = new Rect(rect.x + sh.OffsetX * s, rect.y + sh.OffsetY * s, rect.width, rect.height);
             Rect box;
             if (!FileText.Emit(r2, c.Text, outline, textStyle.fontSize, outlineBold, TextAnchor.MiddleCenter, quads, out box, Mathf.RoundToInt(sh.Blur * s), LineQ(ref c, s))) return;
@@ -136,7 +140,11 @@ namespace DMNoteKeyViewer
         /// <summary>글자 그림자 (IMGUI): 파일 글꼴은 흐린 글리프, OS 글꼴은 여러 번 겹쳐 그려 흐림 흉내.</summary>
         void ImguiShadow(Rect rect, ref DrawCmd c, float s)
         {
-            var sh = c.Shadow;
+            for (var sh = c.Shadow; sh != null; sh = sh.Next) ImguiShadowOne(sh, rect, ref c, s);
+        }
+
+        void ImguiShadowOne(ShadowSpec sh, Rect rect, ref DrawCmd c, float s)
+        {
             var r2 = new Rect(rect.x + sh.OffsetX * s, rect.y + sh.OffsetY * s, rect.width, rect.height);
             var col = new Color(sh.Color.R, sh.Color.G, sh.Color.B, sh.Color.A);
             int blur = Mathf.RoundToInt(sh.Blur * s);

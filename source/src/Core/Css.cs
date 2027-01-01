@@ -154,13 +154,14 @@ namespace DMNoteKeyViewer.Core
     {
         public RGBA Solid;
         public Gradient Grad;
+        public CssPaint Layered; // CSS 배경 (여러 겹·그림·되풀이). 있으면 이걸로
 
         public static Paint Of(RGBA c) { return new Paint { Solid = c }; }
         public static Paint Of(Gradient g) { return g == null ? null : new Paint { Grad = g }; }
 
         public PRGBA At(float x, float y, float w, float h)
         {
-            return Grad != null ? Grad.At(x, y, w, h) : PRGBA.From(Solid);
+            return Layered != null ? Layered.At(x, y) : Grad != null ? Grad.At(x, y, w, h) : PRGBA.From(Solid);
         }
 
         public RGBA Representative() { return Grad != null ? Grad.Average() : Solid; }
