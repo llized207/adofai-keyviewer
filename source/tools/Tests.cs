@@ -1158,6 +1158,19 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
         var pf=KeyPaint.Face(fa2,60,60,240,240); int mid=(120*240+120)*4; Ck2("바탕 색",pf[mid]==0x10&&pf[mid+1]==0x20&&pf[mid+2]==0x30&&pf[mid+3]==255&&pf[3]<20);
         var ed=(byte[])pf.Clone(); ed[mid+3]=0; var ca=KeyPaint.Carry(pf,ed,KeyPaint.Face(fb2,60,60,240,240)); Ck2("지운 곳 옮기기",ca[mid+3]==0&&ca[mid+7]>200);
     }
+    // ── 고른 그림 돌리기 ──
+    {
+        Action<string,bool> Cs=(ns,bs)=>{ if(!bs){ fail++; Console.WriteLine("실패 돌리기: "+ns); } };
+        int sw=31, sh3=18; var spx7=new byte[sw*sh3*4]; var rs2=new Random(9); rs2.NextBytes(spx7); var sm=new bool[sw*sh3]; for(int i=0;i<sm.Length;i++) sm[i]=true;
+        var pc2=new PaintPiece(spx7,sw,sm,new[]{0,0,sw,sh3}); int[] bb; var cur2=pc2;
+        for(int i=0;i<4;i++) cur2=cur2.Turn(90,40,40,false,out bb);
+        int[] ccc; var back2=cur2.Draw(new[]{0,0,sw,sh3},sw,sh3,false,out ccc); bool eq2=true; for(int i=0;i<sw*sh3;i++) if(spx7[i*4+3]!=0) for(int kk7=0;kk7<4;kk7++) if(back2[i*4+kk7]!=spx7[i*4+kk7]) eq2=false; Cs("90° 네 번 = 처음",eq2);
+        // 시계 방향: 왼쪽 위 점은 90° 돌리면 오른쪽 위로
+        var dot2=new byte[10*6*4]; for(int kk7=0;kk7<4;kk7++) dot2[kk7]=255; var dm=new bool[60]; for(int i=0;i<60;i++) dm[i]=true; var dt2=new PaintPiece(dot2,10,dm,new[]{0,0,10,6}).Turn(90,5,3,false,out bb); var dd=dt2.Draw(new[]{0,0,6,10},6,10,false,out ccc); Cs("방향",bb[2]-bb[0]==6&&bb[3]-bb[1]==10&&dd[5*4+3]==255);
+        // 가운데와 넓이가 그대로
+        var sq=new byte[40*20*4]; for(int i=0;i<sq.Length;i++) sq[i]=255; var qm=new bool[800]; for(int i=0;i<800;i++) qm[i]=true; var sqp=new PaintPiece(sq,40,qm,new[]{0,0,40,20});
+        foreach(var dg in new[]{17f,45f,133.5f,-60f}) foreach(var cr2 in new[]{false,true}){ var tq2=sqp.Turn(dg,50,50,cr2,out bb); var full=tq2.DrawFull(bb,100,100,true); double area=0,mx2=0,my2=0; for(int y=0;y<100;y++)for(int x=0;x<100;x++){ double a=full[(y*100+x)*4+3]/255.0; area+=a; mx2+=a*(x+.5); my2+=a*(y+.5);} Cs("넓이·가운데 "+dg+" "+area.ToString("0.0")+" "+(mx2/area).ToString("0.00"),Math.Abs(area-800)<(cr2?40:12)&&Math.Abs(mx2/area-50)<0.1&&Math.Abs(my2/area-50)<0.1); }
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

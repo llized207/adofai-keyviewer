@@ -78,7 +78,7 @@ Ctrl+F10 → [프리셋] → [편집 열기]로 DM Note의 편집 화면을 참�
 - 편집 창을 닫거나 게임을 끄면 저절로 저장돼요. 바로 저장하려면 Ctrl+S (처음 저장할 때 .bak 백업). 파일은 뒤에서 써서 큰 프리셋도 화면이 멈추지 않아요
 
 ### 그림판·3D 보기
-- 그림판: 펜, 스크래치 붓, 페인트, 픽셀 찍기, 지우개, 도형, 텍스트, 흐림, 모자이크, 누끼 따기, 자르기, 부분 선택(옮기기·크기·다른 레이어로), 이미지 불러오기, 레이어, 배경 색·이미지, PNG 파일로 저장. 붓의 또렷함이 100%면 가장자리가 흐려지지 않고 픽셀 단위로 칠해져요
+- 그림판: 펜, 스크래치 붓, 페인트, 픽셀 찍기, 지우개, 도형, 텍스트, 흐림, 모자이크, 누끼 따기, 자르기, 부분 선택(옮기기·크기·회전·다른 레이어로), 이미지 불러오기, 레이어, 배경 색·이미지, PNG 파일로 저장. 붓의 또렷함이 100%면 가장자리가 흐려지지 않고 픽셀 단위로 칠해져요
 - 일자로 그리기: 모든 붓에서 켤 수 있어요. Shift를 누르면 가로·세로·대각선에 딱 맞아요
 - 키 그림 그리기: 이미지가 없는 키도 지금 모습 그대로 열어서 지우고, 그리고, 사진을 넣을 수 있어요. 눌렀을 때 모습에도 같이 들어가요
 - 키 글자 줄 바꾸기: [텍스트] 칸에서 Shift+Enter
@@ -211,7 +211,7 @@ You can also open it with Ctrl+F10 → [Preset] → [Open editor]. It runs insid
 - Your preset is saved automatically when you close the editor or quit the game. Press Ctrl+S to save right away (a .bak backup is made the first time). The file is written in the background, so big presets do not freeze the screen
 
 ### Paint editor and 3D view
-- Paint editor: pen, scratch brush, fill, pixel drawing, eraser, shapes, text, blur, mosaic, background removal, cutting, partial selection (move, resize, send to another layer), importing images, layers, backdrop color or image
+- Paint editor: pen, scratch brush, fill, pixel drawing, eraser, shapes, text, blur, mosaic, background removal, cutting, partial selection (move, resize, rotate, send to another layer), importing images, layers, backdrop color or image
 - Straight line: available for every brush. Hold Shift to snap to horizontal, vertical or diagonal
 - Draw key image: keys without an image open with their current look, so you can erase, draw and add photos. The pressed look gets the same edits
 - Line break in key text: Shift+Enter in the [Text] field

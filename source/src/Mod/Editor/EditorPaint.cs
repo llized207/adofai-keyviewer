@@ -312,7 +312,7 @@ namespace DMNoteKeyViewer
             svTex = hueTex = null; lineMat = null;
         }
 
-        void AskClosePaint() { paint.EndMove(false); selDX = selDY = 0; selTo = null; pDrag = 0; if (PaintDirty) pAsk = true; else ClosePaint(); }
+        void AskClosePaint() { paint.EndMove(false); selDX = selDY = 0; selTo = null; spinTmp = spinRaster = null; spinDirty = false; pDrag = 0; if (PaintDirty) pAsk = true; else ClosePaint(); }
 
         // ── 저장 ──
         void SavePaint(bool asKey = false)
@@ -944,6 +944,7 @@ namespace DMNoteKeyViewer
                 else if (pDrag == NukDrag) { nukPts = null; pDrag = 0; }
                 else if (pDrag == SelMove) { EndSelMove(false); pDrag = 0; }
                 else if (pDrag == SelSize) { EndSelSize(false); pDrag = 0; }
+                else if (pDrag == SelSpin) { SpinEnd(false); pDrag = 0; }
                 else if (pDrag == SelDrag) { cutPts = null; pDrag = 0; }
                 else if (ptool == PT.Select && selMask != null) SetSel(null);
                 else if (pDrag >= 11) TextCancel();
@@ -1011,7 +1012,7 @@ namespace DMNoteKeyViewer
                     if (ptool == PT.Pen || ptool == PT.Pixel && !pixErase) Palette.Remember("#" + ColorUtility.ToHtmlStringRGB(Color.HSVToRGB(pHue, pSat, pVal)), false);
                 }
                 else if (pDrag == NukDrag) NukkiUp();
-                else if (pDrag == SelDrag || pDrag == SelMove || pDrag == SelSize) SelUp();
+                else if (pDrag == SelDrag || pDrag == SelMove || pDrag == SelSize || pDrag == SelSpin) SelUp();
                 else if (pDrag == 6)
                 {
                     if (layMoved && layDrop >= 0) DropLayers(layDrop);
@@ -1055,7 +1056,7 @@ namespace DMNoteKeyViewer
                     if (cutPts != null && CutBox().Contains(q)) pDrag = 4;
                     else { cutPts = new List<float> { q.x, q.y }; pDrag = 3; }
                 }
-                else if (ptool == PT.Select) SelDown(e, q);
+                else if (ptool == PT.Select) SelDown(e, q, view);
                 else if (ptool == PT.Back) { }
                 else if (ptool == PT.Shape) ShapeDown(e, m, q);
                 else if (ptool == PT.Text) TextDown(e, m, q);
@@ -1088,7 +1089,7 @@ namespace DMNoteKeyViewer
             var a = PToImg(pLast); var n = PToImg(m);
             if (lineNow && (pDrag == 1 || pDrag == NukDrag)) LineDrag(e, n);
             else if (pDrag == 1) paint.Line(a.x, a.y, n.x, n.y);
-            else if (pDrag == SelDrag || pDrag == SelMove || pDrag == SelSize)
+            else if (pDrag == SelDrag || pDrag == SelMove || pDrag == SelSize || pDrag == SelSpin)
             {
                 if (pDrag == SelDrag && selMode == "lasso" && (m - pLast).sqrMagnitude < 4) return;
                 SelDragTo(e, m, n);
@@ -1141,7 +1142,7 @@ namespace DMNoteKeyViewer
         // ── 그리기 ──
         void PaintBlit(Rect view)
         {
-            LineDraw(false);
+            LineDraw(false); if (pDrag == SelSpin) SpinDraw();
             paint.Compose();
             int fx0, fy0, fx1, fy1;
             if (paintTex == null) { paintTex = new PaintTiles(paint.W, paint.H); paint.TakeFresh(out fx0, out fy0, out fx1, out fy1); paintTex.Update(paint.Flat, 0, 0, paint.W, paint.H); }
@@ -1182,11 +1183,12 @@ namespace DMNoteKeyViewer
             bool ring = ptool == PT.Nukki && nukMode == "line" && nukPts != null && nukPts.Count >= 4;
             var box = paintEl != null && paintKey < 0 ? PaintArea() : null;
             if (box != null && box[0] <= 0 && box[1] <= 0 && box[2] >= paint.W && box[3] >= paint.H) box = null;
-            if (!brush && cutPts == null && shp == null && !txt && !dots && !ring && box == null) return;
+            if (!brush && cutPts == null && shp == null && !txt && !dots && !ring && box == null && pDrag != SelSpin) return;
             GL.PushMatrix();
             GL.LoadPixelMatrix(0, Screen.width, Screen.height, 0);
             lineMat.SetPass(0);
             GL.Begin(GL.LINES);
+            if (pDrag == SelSpin) SpinLines(view);
             if (box != null) // 이미지 상자 (밖에 그리면 같이 커져요)
             {
                 GL.Color(new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, 0.55f)); Vector2 a = PToScr(box[0], box[1]), b = PToScr(box[2], box[3]);

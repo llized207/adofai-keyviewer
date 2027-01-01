@@ -502,7 +502,11 @@ namespace DMNoteKeyViewer.Core
             int[] c; var d = piece.Draw(to, W, H, crisp, out c);
             if (d == null) { fx0 = fx1 = fy0 = fy1 = 0; return; }
             fx0 = c[0]; fy0 = c[1]; fx1 = c[2]; fy1 = c[3];
-            for (int y = fy0, j = 0; y < fy1; y++) for (int x = fx0; x < fx1; x++, j += 4) PaintStack.Mix(Px, (y * W + x) * 4, d, j, 1);
+            int w = fx1 - fx0;
+            Work.Rows(fy1 - fy0, w * 6, (r0, r1) =>
+            {
+                for (int r = r0; r < r1; r++) for (int x = 0, j = r * w * 4, i = ((r + fy0) * W + fx0) * 4; x < w; x++, j += 4, i += 4) if (d[j + 3] != 0) PaintStack.Mix(Px, i, d, j, 1);
+            });
             Mark(fx0, fy0, fx1, fy1);
         }
 

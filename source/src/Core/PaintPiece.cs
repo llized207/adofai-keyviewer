@@ -26,6 +26,80 @@ namespace DMNoteKeyViewer.Core
                 }
         }
 
+        PaintPiece(int w, int h, byte[] p, bool[] m, bool any) { W = w; H = h; px = p; mask = m; Any = any; }
+
+        /// <summary>w×h로 크기를 바꾼 조각 (같으면 그대로).</summary>
+        public PaintPiece Sized(int w, int h, bool crisp)
+        {
+            if (w == W && h == H) return this;
+            var b = new[] { 0, 0, w, h }; return new PaintPiece(w, h, DrawFull(b, w, h, crisp), Mask(b, w, h, crisp), Any);
+        }
+
+        /// <summary>
+        /// (cx, cy)를 가운데로 시계 방향 deg도 돌린 조각과 그 네모. 90°씩은 픽셀을 그대로 옮겨서 하나도 안 흐려져요.
+        /// crisp: 섞지 않고 가장 가까운 픽셀로.
+        /// </summary>
+        public PaintPiece Turn(float deg, float cx, float cy, bool crisp, out int[] box)
+        {
+            deg %= 360; if (deg < 0) deg += 360;
+            int q = (int)Math.Round(deg / 90) % 4;
+            if (Math.Abs(deg - Math.Round(deg / 90) * 90) < 0.001)
+            {
+                int w = q % 2 == 0 ? W : H, h = q % 2 == 0 ? H : W, x0 = (int)Math.Floor(cx - w / 2f + 0.5f), y0 = (int)Math.Floor(cy - h / 2f + 0.5f);
+                box = new[] { x0, y0, x0 + w, y0 + h }; if (q == 0) return this;
+                var p = new byte[px.Length]; var m = new bool[mask.Length];
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        int s = q == 1 ? (H - 1 - x) * W + y : q == 2 ? (H - 1 - y) * W + W - 1 - x : x * W + W - 1 - y, o = y * w + x;
+                        m[o] = mask[s]; Buffer.BlockCopy(px, s * 4, p, o * 4, 4);
+                    }
+                return new PaintPiece(w, h, p, m, Any);
+            }
+            double r = deg * Math.PI / 180; float c = (float)Math.Cos(r), sn = (float)Math.Sin(r), ex = (Math.Abs(W * c) + Math.Abs(H * sn)) / 2, ey = (Math.Abs(W * sn) + Math.Abs(H * c)) / 2;
+            int bx = (int)Math.Floor(cx - ex) - 1, by = (int)Math.Floor(cy - ey) - 1, bw = (int)Math.Ceiling(cx + ex) + 1 - bx, bh = (int)Math.Ceiling(cy + ey) + 1 - by;
+            box = new[] { bx, by, bx + bw, by + bh }; var np = new byte[bw * bh * 4]; var nm = new bool[bw * bh];
+            if (crisp) { Near(np, nm, bx, by, bw, bh, cx, cy, c, sn); return new PaintPiece(bw, bh, np, nm, Any); }
+            Work.Rows(bh, bw * 10, (r0, r1) =>
+            {
+                for (int y = r0; y < r1; y++)
+                    for (int x = 0; x < bw; x++)
+                    {
+                        float dx = x + bx + 0.5f - cx, dy = y + by + 0.5f - cy, u = c * dx + sn * dy + W / 2f, v = -sn * dx + c * dy + H / 2f; int o = y * bw + x, i = (int)Math.Floor(u), j = (int)Math.Floor(v);
+                        bool inside = i >= 0 && j >= 0 && i < W && j < H; if (inside) nm[o] = mask[j * W + i];
+                        u -= 0.5f; v -= 0.5f; i = (int)Math.Floor(u); j = (int)Math.Floor(v); if (i < -1 || j < -1 || i >= W || j >= H) continue;
+                        float fu = u - i, fv = v - j, cr = 0, cg = 0, cb = 0, ca = 0;
+                        for (int k = 0; k < 4; k++)
+                        {
+                            int sx = i + (k & 1), sy = j + (k >> 1); if (sx < 0 || sy < 0 || sx >= W || sy >= H) continue;
+                            int s = (sy * W + sx) * 4; float a = px[s + 3] * ((k & 1) == 1 ? fu : 1 - fu) * (k > 1 ? fv : 1 - fv); if (a <= 0) continue;
+                            cr += px[s] * a; cg += px[s + 1] * a; cb += px[s + 2] * a; ca += a;
+                        }
+                        int al = (int)(ca + 0.5f); if (al <= 0) continue;
+                        o *= 4; np[o] = B(cr / ca); np[o + 1] = B(cg / ca); np[o + 2] = B(cb / ca); np[o + 3] = (byte)Math.Min(255, al);
+                    }
+            });
+            return new PaintPiece(bw, bh, np, nm, Any);
+        }
+
+        /// <summary>돌린 자리마다 가장 가까운 픽셀 하나씩 (빨라요).</summary>
+        unsafe void Near(byte[] np, bool[] nm, int bx, int by, int bw, int bh, float cx, float cy, float c, float sn)
+        {
+            Work.Rows(bh, bw * 4, (r0, r1) =>
+            {
+                fixed (byte* sb = px, db = np)
+                    for (int y = r0; y < r1; y++)
+                    {
+                        float dx = bx + 0.5f - cx, dy = y + by + 0.5f - cy, u = c * dx + sn * dy + W / 2f, v = -sn * dx + c * dy + H / 2f;
+                        for (int x = 0, o = y * bw; x < bw; x++, o++)
+                        {
+                            float a = u + c * x, b = v - sn * x; if (a < 0 || b < 0 || a >= W || b >= H) continue;
+                            int s = (int)b * W + (int)a; nm[o] = mask[s]; ((uint*)db)[o] = ((uint*)sb)[s];
+                        }
+                    }
+            });
+        }
+
         /// <summary>그림 전체를 조각으로. 긴 쪽이 max보다 크면 줄여요.</summary>
         public static PaintPiece Whole(byte[] rgba, int w, int h, int max)
         {
@@ -75,6 +149,12 @@ namespace DMNoteKeyViewer.Core
             clip = Clip(box, cw, ch);
             int w = clip[2] - clip[0], h = clip[3] - clip[1];
             if (w <= 0 || h <= 0) return null;
+            if (tw == W && th == H) // 크기가 그대로면 베끼기만
+            {
+                var same = new byte[w * h * 4];
+                for (int y = 0; y < h; y++) Buffer.BlockCopy(px, ((y + clip[1] - box[1]) * W + clip[0] - box[0]) * 4, same, y * w * 4, w * 4);
+                return same;
+            }
             int[] ax, ay; float[][] wx, wy;
             Axis(W, tw, clip[0] - box[0], w, crisp, out ax, out wx);
             Axis(H, th, clip[1] - box[1], h, crisp, out ay, out wy);

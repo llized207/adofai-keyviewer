@@ -56,7 +56,7 @@ namespace DMNoteKeyViewer
             selMask = selCount > 0 ? m : null; selUp = true; selDX = selDY = 0;
         }
 
-        void ClearSel() { selPiece = null; pieceDoc = null; selTo = null; selMask = null; selBox = null; selCount = 0; selBack = null; selBackAt = -1; selDX = selDY = 0; if (selTex != null) { Destroy(selTex); selTex = null; } }
+        void ClearSel() { selPiece = null; pieceDoc = null; selTo = null; spinBase = spinRaster = spinOut = spinTmp = null; spinDirty = false; selMask = null; selBox = null; selCount = 0; selBack = null; selBackAt = -1; selDX = selDY = 0; if (selTex != null) { Destroy(selTex); selTex = null; } }
 
         /// <summary>새로 고른 m을 지금 것에 (새로 / 더하기 / 빼기).</summary>
         void PutSel(bool[] m)
@@ -70,7 +70,7 @@ namespace DMNoteKeyViewer
             SetSel(m);
         }
 
-        void SelDown(Event e, Vector2 q)
+        void SelDown(Event e, Vector2 q, Rect view)
         {
             int x = Mathf.FloorToInt(q.x), y = Mathf.FloorToInt(q.y);
             bool inside = x >= 0 && y >= 0 && x < paint.W && y < paint.H;
@@ -78,6 +78,7 @@ namespace DMNoteKeyViewer
             bool byKey = e.shift || e.alt;
             if (!byKey && SelGrips())
             {
+                if (SpinDown(PToScr(q.x, q.y), view)) return;
                 int g = GripAt(PToScr(q.x, q.y));
                 if (g >= 0) { if (LayerOn() && TakePiece()) { selGrip = g; pDrag = SelSize; } return; }
             }
@@ -100,6 +101,7 @@ namespace DMNoteKeyViewer
 
         void SelDragTo(Event e, Vector2 m, Vector2 n)
         {
+            if (pDrag == SelSpin) { SpinDrag(e, m); return; }
             var s = PToImg(pStart);
             if (pDrag == SelSize)
             {
@@ -126,6 +128,7 @@ namespace DMNoteKeyViewer
         {
             if (pDrag == SelMove) { EndSelMove(true); return; }
             if (pDrag == SelSize) { EndSelSize(true); return; }
+            if (pDrag == SelSpin) { SpinEnd(true); return; }
             var pts = cutPts; cutPts = null;
             if (pts == null) return;
             float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
@@ -282,6 +285,7 @@ namespace DMNoteKeyViewer
             var by4 = new[] { "½배", "-10%", "+10%", "2배" }; var k4 = new[] { 0.5f, 0.9f, 1.1f, 2f };
             for (int i = 0; i < 4; i++) if (PBtn(x + i * 48, y, 44, 26, by4[i], false, has)) { SelScale(k4[i]); return; }
             y += 32;
+            SpinRow(x, ref y, w, has);
             NukToggle(x, ref y, w, "픽셀 또렷하게", ref selCrisp);
             y += 4;
             Ui.Text(Ui.R(x, y, w, 18), "고른 그림을 레이어로 옮기기", 12, Ui.Label, TextAnchor.MiddleLeft, true);
@@ -301,7 +305,7 @@ namespace DMNoteKeyViewer
 
         string SelTip()
         {
-            return selMask == null ? "그림을 골라 주세요 · Shift: 더하기 · Alt: 빼기 · Ctrl+A: 전부" : "고른 곳을 끌면 옮겨져요 · 하얀 점: 크기 (Shift: 비율 자유) · 화살표: 1px씩 · Delete: 지우기 · Shift: 더하기 · Alt: 빼기 · Esc: 선택 취소";
+            return selMask == null ? "그림을 골라 주세요 · Shift: 더하기 · Alt: 빼기 · Ctrl+A: 전부" : "끌면 이동 · 하얀 점: 크기 · 둥근 손잡이: 회전 (Shift: 15°씩) · 화살표: 1px씩 · Delete: 지우기 · Shift: 더하기 · Alt: 빼기 · Esc: 선택 취소";
         }
 
         /// <summary>고른 곳 표시: 연한 보라 + 하얀 테두리.</summary>
@@ -328,6 +332,7 @@ namespace DMNoteKeyViewer
                 });
                 selTex.LoadRawTextureData(px); selTex.Apply(false);
             }
+            SpinView(view); if (pDrag == SelSpin) return;
             selTex.filterMode = pz >= 3 ? FilterMode.Point : FilterMode.Bilinear;
             // 크기를 바꾸는 동안엔 표시도 같이 늘려요
             float sx = 1, sy = 1, ox = selDX, oy = selDY;
