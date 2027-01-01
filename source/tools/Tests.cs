@@ -1119,6 +1119,19 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
         kw.Raw["pressFadeIn"]=0.0; Cw("직접 정한 게 먼저",KeyStyle.FadeSec(kw.Raw,KeyStyle.Resolve(kw,true,pw),true)==0&&KeyStyle.FadeSec(kw.Raw,KeyStyle.Resolve(kw,false,pw),false)>0.19f);
         kw.Raw["pressFadeOut"]=99999.0; Cw("최대",KeyStyle.FadeSec(kw.Raw,null,false)==5);
     }
+    // 누르고 떼는 동안 색이 한 방향으로만 바뀌어요 (뗀 첫 화면에 기본 모습이 한 번 비치면 깜빡여 보여요)
+    foreach (var fx in new[]{"0,300","80,300","120,0"})
+    {
+        var fp=fx.Split(','); var fpre=Preset.FromRoot((Dictionary<string,object>)Json.Parse("{\"keys\":{\"4key\":[\"A\"]},\"keyPositions\":{\"4key\":[{\"displayText\":\" \",\"width\":60,\"height\":60,\"noteEffectEnabled\":false,\"counter\":{\"enabled\":false},\"backgroundColor\":\"#000000\",\"activeBackgroundColor\":\"#ffffff\",\"pressFadeIn\":"+fp[0]+",\"pressFadeOut\":"+fp[1]+"}]},\"selectedKeyType\":\"4key\"}"));
+        var fsc=new Scene(fpre,"4key",1f,new CvGfx(),new BakeCache()); var fcm=new List<DrawCmd>(); float fl=0; bool fok=true, fmid=false;
+        for (int fi=0;fi<90;fi++)
+        {
+            double ft=fi/60.0; if(fi==10)fsc.Apply(new InputEvent{Labels=new[]{"A"},Down=true,Time=ft}); if(fi==40)fsc.Apply(new InputEvent{Labels=new[]{"A"},Down=false,Time=ft});
+            fsc.BuildCommands(ft,fcm); float fv=0; foreach(var fc in fcm) if(fc.Kind==CmdKind.Texture&&fc.W>50) fv=((float[])fc.Tex)[0];
+            if(fi<40?fv<fl-0.004f:fv>fl+0.004f) fok=false; if(fv>0.1f&&fv<0.9f) fmid=true; if(fi==39&&fv<0.99f||fi==89&&fv>0.01f) fok=false; fl=fv;
+        }
+        if(!fok||!fmid){ fail++; Console.WriteLine("실패 페이드 깜빡임 "+fx); }
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }
