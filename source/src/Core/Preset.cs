@@ -43,6 +43,27 @@ namespace DMNoteKeyViewer.Core
             return Parse(m);
         }
 
+        /// <summary>
+        /// 다른 프리셋의 탭을 가져올 때: 그 탭이 쓰던 노트 설정(속도·트랙 높이·페이드…)을 이 프리셋의 탭별 설정으로 (tabNoteOverrides).
+        /// 이 프리셋의 전역 설정과 똑같으면 null (따로 둘 게 없어요).
+        /// </summary>
+        public static Dictionary<string, object> Carry(Dictionary<string, object> src, string tab, object dstGlobal)
+        {
+            var a = ParseMerged(J.Raw(src, "noteSettings"), J.Raw(J.Obj(src, "tabNoteOverrides"), tab)).ToDict(); var b = Parse(dstGlobal).ToDict();
+            foreach (var kv in a) if (!kv.Value.Equals(b[kv.Key])) return a;
+            return null;
+        }
+
+        Dictionary<string, object> ToDict()
+        {
+            return new Dictionary<string, object>
+            {
+                { "speed", (double)Speed }, { "trackHeight", (double)TrackHeight }, { "fadeTopPx", (double)FadeTopPx }, { "fadeBottomPx", (double)FadeBottomPx },
+                { "reverse", Reverse }, { "reverseFadeTopPx", (double)ReverseFadeTopPx }, { "reverseFadeBottomPx", (double)ReverseFadeBottomPx },
+                { "delayedNoteEnabled", DelayedNote }, { "shortNoteThresholdMs", (double)ShortNoteThresholdMs }, { "shortNoteMinLengthPx", (double)ShortNoteMinLengthPx }, { "keyDisplayDelayMs", (double)KeyDisplayDelayMs },
+            };
+        }
+
         public static NoteSettings Parse(object o)
         {
             var n = new NoteSettings();

@@ -327,6 +327,11 @@ namespace DMNoteKeyViewer
                 dmap[Tab] = Json.Parse(Json.Write(smap[from]));
                 part[m] = dmap[Tab];
             }
+            // 노트 속도·트랙 높이 같은 설정은 프리셋 전체에 하나라, 이 탭에만 따로 적어 둬요 (다른 탭은 그대로)
+            var noteSet = NoteSettings.Carry(src, from, J.Raw(root, "noteSettings"));
+            var noteMap = J.Obj(root, "tabNoteOverrides");
+            if (noteSet != null) { if (noteMap == null) root["tabNoteOverrides"] = noteMap = new Dictionary<string, object>(); noteMap[Tab] = noteSet; }
+            else if (noteMap != null) noteMap.Remove(Tab);
             // 쓰인 이미지·소리·폰트도 가져와요
             CopyUsedResources(src, root, Json.Write(part));
             ov.RegisterEmbedded();

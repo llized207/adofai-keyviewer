@@ -1049,6 +1049,12 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       var gr=(Dictionary<string,object>)Json.Parse("{\"keyPositions\":{\"a\":[{},{\"noteGlowArea\":\"edge\",\"subNote\":{}}]}}");GlowArea.Mark(gr,"full");okg&=Json.Write(gr)=="{\"keyPositions\":{\"a\":[{\"noteGlowArea\":\"full\"},{\"noteGlowArea\":\"edge\",\"subNote\":{\"noteGlowArea\":\"full\"}}]}}";
       okg&=worst<.002f&&ghex=="255,255,98,1";Console.WriteLine("glow full "+okg+" 차이 "+worst+" 노랑 "+ghex);if(!okg)fail++;
     }
+    { // 탭을 가져오면 노트 설정도
+      var cySrc=(Dictionary<string,object>)Json.Parse("{\"noteSettings\":{\"speed\":500,\"trackHeight\":200},\"tabNoteOverrides\":{\"b\":{\"speed\":700}}}");var cyDst=Json.Parse("{\"speed\":650,\"trackHeight\":300,\"delayedNoteEnabled\":true}");
+      var cy1=NoteSettings.Carry(cySrc,"a",cyDst);var cy2=NoteSettings.Carry(cySrc,"b",cyDst);var cy3=NoteSettings.ParseMerged(cyDst,cy1);
+      bool okc2=cy3.Speed==500&&cy3.TrackHeight==200&&!cy3.DelayedNote&&J.Num(cy2,"speed",0)==700&&J.Num(cy2,"trackHeight",0)==200&&NoteSettings.Carry(cySrc,"a",J.Raw(cySrc,"noteSettings"))==null;
+      Console.WriteLine("carry notes "+okc2);if(!okc2)fail++;
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }
