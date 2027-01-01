@@ -30,7 +30,7 @@ namespace DMNoteKeyViewer.Core
             { "shpos", new float[] { -50, 50 } }, { "shblur", new float[] { 0, 50 } }, { "cshpos", new float[] { -50, 50 } }, { "ishpos", new float[] { -50, 50 } }, { "ishb", new float[] { 0, 50 } }, { "cshb", new float[] { 0, 50 } },
             { "tspos", new float[] { -20, 20 } }, { "ctspos", new float[] { -20, 20 } }, { "tshp", new float[] { -50, 50 } }, { "tshb", new float[] { 0, 50 } },
             // 누르는 애니메이션·판정·소리
-            { "pam", new float[] { -100, 90 } }, { "pams", new float[] { 30, 999 } }, { "judgeop", new float[] { 0, 100 } }, { "vol", new float[] { 0, 500 } },
+            { "pam", new float[] { -100, 90 } }, { "pams", new float[] { 30, 999 } }, { "pfi", new float[] { 0, 1000 } }, { "pfo", new float[] { 0, 1000 } }, { "judgeop", new float[] { 0, 100 } }, { "vol", new float[] { 0, 500 } },
             // 노트
             { "noff", new float[] { -100, 100 } }, { "nw", new float[] { 1, 200 } }, { "nop", new float[] { 0, 100 } }, { "nbw", new float[] { 0, 20 } }, { "nbr", new float[] { 0, 50 } }, { "gs", new float[] { 0, 50 } }, { "go", new float[] { 0, 100 } },
             { "nimgs", new float[] { 10, 300 } }, { "nimgo", new float[] { 0, 100 } },

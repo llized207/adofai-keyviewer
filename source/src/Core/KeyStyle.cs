@@ -76,6 +76,7 @@ namespace DMNoteKeyViewer.Core
 
         // CSS로 꾸몄을 때
         public CssLook Css; public float Opacity = 1, OffX, OffY; public RGBA? Accent; // 더 그릴 것 / 전체 투명도 / 자리 옮기기 / 그래프·노브 강조색
+        public float Fade; // CSS transition: 이 상태로 바뀌는 데 걸리는 시간 (초)
         public double TextLoop; internal Gradient[] TextFrames; internal Func<double, Gradient> TextAt;
         /// <summary>지금 글자 그라데이션 (CSS로 흐르게 한 것이면 시간에 따라).</summary>
         public Gradient TextGradNow(double now)
@@ -178,6 +179,16 @@ namespace DMNoteKeyViewer.Core
         public static float ImageDark(object raw)
         {
             return J.Bool(raw, "activeImageDim", true) ? Math.Max(0, Math.Min(100, J.Num(raw, "activeImageDark", 38))) : 0;
+        }
+
+        /// <summary>키 색이 서서히 바뀌는 시간 이름 (이 모드 전용, ms): 누를 때 / 뗄 때.</summary>
+        public const string FadeInKey = "pressFadeIn", FadeOutKey = "pressFadeOut";
+
+        /// <summary>누를 때(active)·뗄 때 색이 바뀌는 시간 (초). 키에 적은 값 → CSS transition → 0(바로).</summary>
+        public static float FadeSec(object raw, FaceStyle to, bool active)
+        {
+            double? v = J.NumOpt(raw, active ? FadeInKey : FadeOutKey);
+            return v.HasValue ? (float)Math.Max(0, Math.Min(5000, v.Value)) / 1000f : to != null ? to.Fade : 0;
         }
 
         /// <summary>눌렀을 때 이미지 자리·맞춤이 기본 상태와 따로인지.</summary>

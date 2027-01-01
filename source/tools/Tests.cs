@@ -1109,6 +1109,16 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
         Cq("가져오기",dq.CssFor("b")!=null&&dq.CssFor("a")==null);
         dq=Pq("\"useCustomCSS\":true,\"customCSS\":{\"content\":\"z{color:red}\"}"); Preset.CarryCss(Pq("\"useCustomCSS\":false").Root,"a",dq.Root,"b"); Cq("CSS 없는 탭 가져오기",dq.CssFor("b")==null&&dq.CssFor("a")!=null);
     }
+    // ── 서서히 눌리기 ──
+    {
+        Action<string,bool> Cw=(nz,bz)=>{ if(!bz){ fail++; Console.WriteLine("실패 페이드: "+nz); } };
+        var kw=new KeyElement{W=60,H=60,Css=CssSheet.Of("[data-state]{transition:transform 9s ease, background-color 120ms ease, color 80ms}"),Raw=new Dictionary<string,object>()};
+        var pw=Preset.FromRoot((Dictionary<string,object>)Json.Parse("{}"));
+        Cw("transition",Math.Abs(KeyStyle.Resolve(kw,true,pw).Fade-0.12f)<1e-5);
+        kw.Css=CssSheet.Of("[data-state]{transition-property:transform,background;transition-duration:1s,.2s}"); Cw("따로 적은 것",Math.Abs(KeyStyle.Resolve(kw,true,pw).Fade-0.2f)<1e-5);
+        kw.Raw["pressFadeIn"]=0.0; Cw("직접 정한 게 먼저",KeyStyle.FadeSec(kw.Raw,KeyStyle.Resolve(kw,true,pw),true)==0&&KeyStyle.FadeSec(kw.Raw,KeyStyle.Resolve(kw,false,pw),false)>0.19f);
+        kw.Raw["pressFadeOut"]=99999.0; Cw("최대",KeyStyle.FadeSec(kw.Raw,null,false)==5);
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

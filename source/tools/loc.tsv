@@ -1121,3 +1121,7 @@ CSS를 적용했어요: {0} (규칙 {1}개)	CSS applied: {0} ({1} rules)	已应�
 지금 CSS: {0}	Current CSS: {0}	当前 CSS：{0}	現在のCSS：{0}
 이 탭 끄기	Off here	此页关闭	ここはオフ
 바꾸기	Change	更换	変更
+서서히 눌리기	Press fade	按键渐变	ゆっくり変わる
+눌리는 시간	Fade-in time	按下时间	押す時間
+떼는 시간	Fade-out time	松开时间	離す時間
+잔상	Afterglow	残影	残像

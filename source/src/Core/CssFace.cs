@@ -194,7 +194,7 @@ namespace DMNoteKeyViewer.Core
             var n = tr.Key; bool inline = Inl(k); string kind = k.CssKind == "knob" ? "--knob-" : k.CssKind == "graph" ? "--graph-" : "--key-"; Func<string, string> var = s => inline ? null : CssSheet.Var(n, kind + s);
             float w = k.W, h = k.H, em = FontSize(tr, n, J.Num(k.Raw, active && J.Raw(k.Raw, "activeFontSize") != null ? "activeFontSize" : "fontSize", 16), t); bool key = k.CssKind == null; RGBA cur = TextColor(tr, inline, f.TextColor, t);
             string vis = V(n, "visibility", t); if (V(n, "display", t) == "none" || vis == "hidden" || vis == "collapse") f.Invisible = true;
-            f.Opacity = Opac(n, t);
+            f.Opacity = Opac(n, t); f.Fade = Transition(n);
 
             // 테두리
             float bw; RGBA bc; if (Edge(n, var("border"), em, cur, t, out bw, out bc)) { f.BorderWidth = bw; f.Border = bw > 0 ? Paint.Of(bc) : null; }
@@ -251,6 +251,26 @@ namespace DMNoteKeyViewer.Core
                 else if (set) grad = null;
             }
             f.TextGradient = grad; f.TextColor = tc;
+        }
+
+        /// <summary>transition에서 키 색이 바뀌는 시간 (초).</summary>
+        static float Transition(CssNode n)
+        {
+            double top = 0; string p = CssSheet.Get(n, "transition-property"), d = CssSheet.Get(n, "transition-duration"), s = CssSheet.Get(n, "transition");
+            Func<string, bool> mine = x => x == "all" || x.StartsWith("background", StringComparison.Ordinal) || x == "box-shadow" || x == "color" || x == "border-color" || x == "opacity";
+            if (s != null)
+                foreach (var one in CssVal.Split(s, ','))
+                {
+                    string prop = "all"; double sec = -1;
+                    foreach (var w in CssVal.Split(one, ' ')) { string l = w.ToLowerInvariant(); float q; if (l.EndsWith("s", StringComparison.Ordinal) && CssVal.Num(l.TrimEnd('s', 'm'), out q)) { if (sec < 0) sec = CssVal.Time(l); } else if (l == "none" || mine(l) || l == "transform" || l == "filter" || l.IndexOf('-') > 0 && l.IndexOf('(') < 0 && !l.StartsWith("ease", StringComparison.Ordinal) && !l.StartsWith("step", StringComparison.Ordinal)) prop = l; }
+                    if (mine(prop)) top = Math.Max(top, sec);
+                }
+            else if (d != null)
+            {
+                var ps = CssVal.Split(p ?? "all", ','); var ds = CssVal.Split(d, ',');
+                for (int i = 0; i < ps.Count && ds.Count > 0; i++) if (mine(ps[i].Trim().ToLowerInvariant())) top = Math.Max(top, CssVal.Time(ds[i % ds.Count]));
+            }
+            return (float)Math.Min(5, top);
         }
 
         static CssBox Box(CssNode q, float em, RGBA up, float bw, float cw, float ch, double t)

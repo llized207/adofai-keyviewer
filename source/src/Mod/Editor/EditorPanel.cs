@@ -479,6 +479,23 @@ namespace DMNoteKeyViewer
                 pa.Rows.Add(new Row { Kind = RK.Button, Label = "미리보기", Suffix = "재생", Click = PlayPress });
             }
             cards.Add(pa);
+            // 눌림 색이 서서히 바뀌는 시간 (안 정했으면 CSS transition 값)
+            var fd = new CardDef();
+            fd.Rows.Add(new Row
+            {
+                Kind = RK.Toggle, Label = "서서히 눌리기", GetB = () => FadeMs(el, true) > 0 || FadeMs(el, false) > 0,
+                SetB = v => { el[KeyStyle.FadeInKey] = v ? 60.0 : 0.0; el[KeyStyle.FadeOutKey] = v ? 200.0 : 0.0; if (!v && CssFade(el, true) <= 0 && CssFade(el, false) <= 0) { el.Remove(KeyStyle.FadeInKey); el.Remove(KeyStyle.FadeOutKey); } if (v) PlayPress(); Changed(); },
+            });
+            if (FadeMs(el, true) > 0 || FadeMs(el, false) > 0)
+            {
+                foreach (bool dn in new[] { true, false })
+                {
+                    bool d = dn; var f = Num(d ? "pfi" : "pfo", d ? "눌리는 시간" : "떼는 시간", d ? KeyStyle.FadeInKey : KeyStyle.FadeOutKey, 0, "ms", el, 0, 5000);
+                    f.GetN = () => FadeMs(el, d); var f0 = f.SetN; f.SetN = v => { f0(v); PlayPress(); }; fd.Rows.Add(f);
+                }
+                fd.Rows.Add(new Row { Kind = RK.Button, Label = "미리보기", Suffix = "재생", Click = PlayPress });
+            }
+            cards.Add(fd);
         }
 
         /// <summary>캔버스에서 고른 키를 한 번 눌러 봐요 (값을 끄는 중이면 앞의 것이 끝난 뒤에).</summary>
@@ -487,7 +504,16 @@ namespace DMNoteKeyViewer
             double now = InputHook.Now;
             pressPlayKeys.Clear();
             foreach (var se in Selected()) if (KindOf(se) == 0) pressPlayKeys.Add(IndexOf(se));
-            if (now > pressPlayAt + J.Num(El(), "pressAnimMs", 150) / 1000.0) pressPlayAt = now;
+            if (now > pressPlayAt + Math.Max(J.Num(El(), "pressAnimMs", 150), FadeMs(El(), true) + FadeMs(El(), false) + 150) / 1000.0) pressPlayAt = now;
+        }
+
+        float FadeMs(Dictionary<string, object> el, bool down) { double? v = J.NumOpt(el, down ? KeyStyle.FadeInKey : KeyStyle.FadeOutKey); return v.HasValue ? (float)v.Value : CssFade(el, down); }
+
+        /// <summary>CSS transition에 적힌 시간 (ms).</summary>
+        float CssFade(Dictionary<string, object> el, bool down)
+        {
+            var css = ov.CurrentPreset.CssFor(Tab); if (css == null || el == null) return 0;
+            return Mathf.Round(KeyStyle.Resolve(new KeyElement { Raw = el, W = 60, H = 60, Css = css }, down, ov.CurrentPreset).Fade * 1000);
         }
 
         void BuildGraphCards(List<CardDef> cards, Dictionary<string, object> el)

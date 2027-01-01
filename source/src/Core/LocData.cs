@@ -1130,6 +1130,10 @@ namespace DMNoteKeyViewer.Core
             new[] { "지금 CSS: {0}", "Current CSS: {0}", "当前 CSS：{0}", "現在のCSS：{0}" },
             new[] { "이 탭 끄기", "Off here", "此页关闭", "ここはオフ" },
             new[] { "바꾸기", "Change", "更换", "変更" },
+            new[] { "서서히 눌리기", "Press fade", "按键渐变", "ゆっくり変わる" },
+            new[] { "눌리는 시간", "Fade-in time", "按下时间", "押す時間" },
+            new[] { "떼는 시간", "Fade-out time", "松开时间", "離す時間" },
+            new[] { "잔상", "Afterglow", "残影", "残像" },
         };
     }
 }

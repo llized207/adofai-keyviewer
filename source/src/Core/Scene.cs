@@ -191,6 +191,9 @@ namespace DMNoteKeyViewer.Core
         {
             public KeyElement Key;
             public Baked Idle, Active;
+            // 색이 서서히 바뀌기: 누를 때·뗄 때 걸리는 시간, 중간 그림들, 지금 어디쯤인지 (0 기본 ~ 1 눌림)
+            public float FadeIn, FadeOut, FadeFrom, Mix; public bool FadeDown; public double FadeAt = -10, FadeTap;
+            public Baked MidBaked; public object[] MidTex; public Baked PressB; public object PressTex;
             public double CssAt; public bool CssDown; // CSS 애니메이션: 지금 상태(기본·눌림)가 시작한 때
             public object IdleTex, ActiveTex;
             public Anim IdleAnim, ActiveAnim;
@@ -444,7 +447,7 @@ namespace DMNoteKeyViewer.Core
 
         // 모양이 같은 키·트랙은 텍스처를 한 번만 구워요
         static readonly HashSet<string> NotFaceKeys = new HashSet<string> { SubNote.Name,
-            "judgeColor", "judgeOpacity", "judgeExact", "dx", "dy", "id", "count", "pressAnim", "pressAnimMs", "zIndex", "displayText", "activeDisplayText", "activeFontSize", "activeFontWeight", "activeFontBold", "activeFontItalic", "activeFontUnderline", "activeFontStrikethrough", "activeFontFamily", "activeTextShadow", "textOutline", "activeTextOutline", "counter", "className", "hidden", "layerLocked", "layerName", "groupId", "rotation",
+            "judgeColor", "judgeOpacity", "judgeExact", "dx", "dy", "id", "count", "pressAnim", "pressAnimMs", KeyStyle.FadeInKey, KeyStyle.FadeOutKey, "zIndex", "displayText", "activeDisplayText", "activeFontSize", "activeFontWeight", "activeFontBold", "activeFontItalic", "activeFontUnderline", "activeFontStrikethrough", "activeFontFamily", "activeTextShadow", "textOutline", "activeTextOutline", "counter", "className", "hidden", "layerLocked", "layerName", "groupId", "rotation",
             "soundEnabled", "soundPath", "soundVolume", SoundCut.StartKey, SoundCut.EndKey, "fontSize", "fontColor", "activeFontColor", "fontGradient",
             "activeFontGradient", "fontWeight", "fontBold", "fontItalic", "fontUnderline", "fontStrikethrough", "fontFamily", "textShadow" };
 
@@ -672,6 +675,7 @@ namespace DMNoteKeyViewer.Core
                 v.ActiveFace = KeyStyle.Resolve(k, true, preset);
                 v.Text = KeyStyle.ResolveText(k);
                 v.ActiveText = KeyStyle.ResolveActiveText(k);
+                v.FadeIn = KeyStyle.FadeSec(k.Raw, v.ActiveFace, true); v.FadeOut = KeyStyle.FadeSec(k.Raw, v.IdleFace, false);
                 v.HasText = !string.IsNullOrEmpty(v.Text.Text) && v.Text.Text.Trim().Length > 0;
 
                 TrackGeom tg;
@@ -1033,6 +1037,7 @@ namespace DMNoteKeyViewer.Core
             SetupGroupShadows(preset, decode);
             // 판정 색을 켠 키: 판정마다 눌린 모양을 색만 바꿔 더 구워 둬요
             foreach (var el in elems) if (el.Key != null && el.Kind == 0 && KeyStyle.JudgeOn(el.Key.Key.Raw)) { HasJudge = true; BakeJudge(el.Key, el.Group != null, decode); }
+            foreach (var el in elems) if (el.Key != null && el.Kind == 0) BakeFade(el.Key, el.Group != null, decode);
             RunJobs();
             ComputeBounds();
         }
@@ -1371,6 +1376,81 @@ namespace DMNoteKeyViewer.Core
             else { v.Idle = sb.Body; v.IdleTex = sb.BodyTex; v.IdleAnim = sb.BodyAnim; v.IdleShadow = sb.Shadow; v.IdleShadowTex = sb.ShadowTex; }
             });
         }
+
+        sealed class FadeBake { public Baked B; public object[] Tex; }
+
+        /// <summary>
+        /// 기본 ↔ 눌림 사이의 중간 그림들. 두 장을 반투명하게 겹치면 가운데에서 뒤가 비쳐서 미리 섞어 둬요.
+        /// 움직이는 이미지·아주 큰 그림은 안 만들고 겹쳐 그려요.
+        /// </summary>
+        void BakeFade(KeyVis v, bool grouped, Func<EmbeddedResource, Img> decode)
+        {
+            float top = Math.Max(v.FadeIn, v.FadeOut); var k = v.Key; var fi = v.IdleFace; var fa = v.ActiveFace;
+            if (top <= 0 || fi == null || fa == null || fi.Invisible || fa.Invisible || fi.Css != null && fi.Css.Loop > 0 || fa.Css != null && fa.Css.Loop > 0) return;
+            int n = (int)Math.Max(6, Math.Min(24, Math.Ceiling(top / 0.012))), pi = grouped && fi.Shadow != null ? 2 : 0, pa = grouped && fa.Shadow != null ? 2 : 0;
+            Later(CssKey(k) + PicKey(k.Raw) + "fade|" + StyleKey(k.Raw, false) + "|" + k.W + "x" + k.H + "|" + n + "|" + pi + pa, () =>
+            {
+                var r = new FadeBake(); Img ia = decode(fi.Image), ib = decode(fa.Image);
+                if (ia != null && ia.Animated || ib != null && ib.Animated) return r;
+                float s = Math.Max(FaceScale(fi, k, ia), FaceScale(fa, k, ib)); if (k.W * s * k.H * s * 4 * n > 24e6) s = Scale; if (k.W * s * k.H * s * 4 * n > 24e6) return r;
+                Baked a = KeyBaker.Bake(fi, k.W, k.H, s, ia, pi), b = KeyBaker.Bake(fa, k.W, k.H, s, ib, pa); if (a == null || b == null) return r;
+                var big = a.PadX >= b.PadX ? a : b; int W = big.Canvas.W, H = big.Canvas.H, oa = (int)Math.Round((big.PadX - a.PadX) * s), ob = (int)Math.Round((big.PadX - b.PadX) * s);
+                r.B = big; // 크기·자리는 넓은 쪽에 맞춰요
+                r.Tex = UpMany(n - 1, i =>
+                {
+                    float p = (i + 1f) / n; var c = new Canvas(W, H); c.Fine = big.Canvas.Fine;
+                    for (int y = 0; y < H; y++)
+                        for (int x = 0; x < W; x++)
+                        {
+                            int ax = x - oa, ay = y - oa, bx = x - ob, by = y - ob; var q = PRGBA.Lerp(ax >= 0 && ay >= 0 && ax < a.Canvas.W && ay < a.Canvas.H ? a.Canvas.At(ax, ay) : default(PRGBA), bx >= 0 && by >= 0 && bx < b.Canvas.W && by < b.Canvas.H ? b.Canvas.At(bx, by) : default(PRGBA), p);
+                            int o = (y * W + x) * 4; c.Px[o] = q.R; c.Px[o + 1] = q.G; c.Px[o + 2] = q.B; c.Px[o + 3] = q.A;
+                        }
+                    return c;
+                });
+                a.Canvas.Release(); b.Canvas.Release(); return r;
+            }, r => { v.MidBaked = r.B; v.MidTex = r.Tex; });
+        }
+
+        static readonly Easing FadeEase = Easing.Parse("ease");
+
+        static float FadeNow(KeyVis v, double now)
+        {
+            float to = v.FadeDown ? 1 : 0, d = (v.FadeDown ? v.FadeIn : v.FadeOut) * Math.Abs(to - v.FadeFrom); // 중간에 되돌아가면 남은 만큼만
+            return d <= 0 || now >= v.FadeAt + d ? to : v.FadeFrom + (to - v.FadeFrom) * FadeEase.Eval((float)Math.Max(0, (now - v.FadeAt) / d));
+        }
+
+        /// <summary>지금 눌린 정도 (0~1).</summary>
+        float FadeOf(KeyVis v, bool down, double now)
+        {
+            if (v.FadeIn <= 0 && v.FadeOut <= 0) return down ? 1 : 0;
+            if (!PressVisible)
+            {
+                double t = now - PreviewAnimAt; const double Hold = 0.15;
+                if (PreviewAnimKeys == null || !PreviewAnimKeys.Contains(v.Key.Index) || t < 0 || t >= v.FadeIn + Hold + v.FadeOut) return down ? 1 : 0;
+                return t < v.FadeIn ? FadeEase.Eval((float)(t / v.FadeIn)) : t < v.FadeIn + Hold ? 1 : 1 - FadeEase.Eval((float)((t - v.FadeIn - Hold) / v.FadeOut));
+            }
+            if (down != v.FadeDown) { v.FadeFrom = FadeNow(v, now); v.FadeDown = down; v.FadeAt = now; }
+            else if (!down && v.DownAt != v.FadeTap && v.FadeIn <= 0) { v.FadeFrom = 1; v.FadeAt = now; } // 한 화면 사이에 눌렀다 뗀 것도 보이게
+            v.FadeTap = v.DownAt;
+            return FadeNow(v, now);
+        }
+
+        /// <summary>눌림·기본 사이: 중간 그림이 있으면 그걸로, 없으면 두 장을 겹쳐서.</summary>
+        void AddFade(KeyVis v, double now, float cx, float cy, List<DrawCmd> cmds)
+        {
+            var k = v.Key; float p = v.Mix;
+            if (v.MidTex != null && (v.PressTex == null || ReferenceEquals(v.PressTex, v.ActiveTex)))
+            {
+                int n = v.MidTex.Length + 1, i = Math.Max(1, Math.Min(n - 1, (int)Math.Round(p * n))) - 1; var m = v.MidBaked; var tex = v.MidTex[i];
+                if (tex != null) { var c = Tex(tex, k.X - m.PadX, k.Y - m.PadY, m.DrawW, m.DrawH, RGBA.White, k.Rotation, cx, cy); c.Crisp = v.IdleFace.Image != null || v.ActiveFace.Image != null; cmds.Add(c); return; }
+            }
+            object ta = v.IdleAnim != null ? v.IdleAnim.At(now) : v.IdleTex, tb = v.PressTex ?? (v.ActiveAnim != null ? v.ActiveAnim.At(now) : v.ActiveTex); var bb = v.PressTex != null ? v.PressB : v.Active;
+            float op = v.ActiveFace == null || v.ActiveFace.Invisible || tb == null ? 0 : v.ActiveFace.Image != null && !v.ActiveFace.ImageOverlay ? 0.9f : v.ActiveFace.Background == null ? 0 : Math.Min(0.97f, v.ActiveFace.Background.Representative().A);
+            if (ta != null && v.Idle != null) cmds.Add(Tex(ta, k.X - v.Idle.PadX, k.Y - v.Idle.PadY, v.Idle.DrawW, v.Idle.DrawH, new RGBA(1, 1, 1, (1 - p) / (1 - op * p)), k.Rotation, cx, cy));
+            if (tb != null && bb != null) cmds.Add(Tex(tb, k.X - bb.PadX, k.Y - bb.PadY, bb.DrawW, bb.DrawH, new RGBA(1, 1, 1, p), k.Rotation, cx, cy));
+        }
+
+        static RGBA MixColor(RGBA a, RGBA b, float p) { return PRGBA.Lerp(PRGBA.From(a), PRGBA.From(b), p).ToStraight(); }
 
         sealed class JudgeBake { public object[] Tex = new object[Judge.Count]; public Baked[] Baked = new Baked[Judge.Count]; }
 
@@ -2133,7 +2213,10 @@ namespace DMNoteKeyViewer.Core
                 }
                 float cx = k.X + k.W / 2f, cy = k.Y + k.H / 2f; int from = cmds.Count;
                 if (k.Css != null && v.CssDown != pr) { v.CssDown = pr; v.CssAt = now; }
-                if (b != null && tex != null)
+                bool fades = v.ElemKind == 0 && !v.IsStat && (v.FadeIn > 0 || v.FadeOut > 0); v.Mix = fades ? FadeOf(v, pr, now) : pr ? 1 : 0; bool mid = v.Mix > 0.001f && v.Mix < 0.999f;
+                if (fades) { if (pr) { v.PressB = b; v.PressTex = v.ActiveAnim != null && ReferenceEquals(b, v.Active) ? null : tex; } if (!PressVisible && !mid && (v.Mix > 0.5f) != pr) { bool on = v.Mix > 0.5f; b = on ? v.Active : v.Idle; an = on ? v.ActiveAnim : v.IdleAnim; tex = an != null ? an.At(now) : on ? v.ActiveTex : v.IdleTex; } }
+                if (mid) AddFade(v, now, cx, cy, cmds);
+                else if (b != null && tex != null)
                 {
                     var fc = Tex(tex, k.X - b.PadX, k.Y - b.PadY, b.DrawW, b.DrawH, RGBA.White, k.Rotation, cx, cy);
                     fc.Crisp = v.IdleFace != null && v.IdleFace.Image != null || v.ActiveFace != null && v.ActiveFace.Image != null; // 누를 때 안 흔들리게 두 상태를 같이
@@ -2142,17 +2225,21 @@ namespace DMNoteKeyViewer.Core
                 if (v.Graph != null) { AddGraph(v, face, cmds); return; }
                 if (v.Cursor != null) { AddCursor(v, face, now, cmds); return; }
                 if (!face.Invisible) AddTextAndCounter(v, face, now, cmds);
-                if (k.Css != null && (face.OffX != 0 || face.OffY != 0 || face.Opacity < 1)) CssMove(cmds, from, face);
+                if (k.Css != null && (v.IdleFace.OffX != 0 || v.IdleFace.OffY != 0 || v.IdleFace.Opacity < 1 || v.ActiveFace.OffX != 0 || v.ActiveFace.OffY != 0 || v.ActiveFace.Opacity < 1))
+                {
+                    FaceStyle f0 = v.IdleFace, f1 = v.ActiveFace; float p = v.Mix;
+                    CssMove(cmds, from, f0.OffX + (f1.OffX - f0.OffX) * p, f0.OffY + (f1.OffY - f0.OffY) * p, f0.Opacity + (f1.Opacity - f0.Opacity) * p);
+                }
             }
         }
 
         /// <summary>CSS: --key-offset-x/y와 opacity는 키 전체(면·글자·안쪽 카운터)에.</summary>
-        static void CssMove(List<DrawCmd> cmds, int from, FaceStyle f)
+        static void CssMove(List<DrawCmd> cmds, int from, float dx, float dy, float opacity)
         {
             for (int i = from; i < cmds.Count; i++)
             {
-                var c = cmds[i]; c.X += f.OffX; c.Y += f.OffY; c.PivotX += f.OffX; c.PivotY += f.OffY;
-                if (f.Opacity < 1) Fade(ref c, f.Opacity);
+                var c = cmds[i]; c.X += dx; c.Y += dy; c.PivotX += dx; c.PivotY += dy;
+                if (opacity < 1) Fade(ref c, opacity);
                 cmds[i] = c;
             }
         }
@@ -2283,7 +2370,13 @@ namespace DMNoteKeyViewer.Core
                     if (x >= 0 && x < 1) pop = 1 + (cs.AnimScale - 1) * (1 - cs.AnimEase.Eval(x));
                 }
             }
-            RGBA fill = !v.IsStat && Down(v) ? cs.FillActive : cs.FillIdle;
+            RGBA fill = !v.IsStat && Down(v) ? cs.FillActive : cs.FillIdle, ink = face.TextColor;
+            if (v.Mix > 0.001f && v.Mix < 0.999f && v.ElemKind == 0 && !v.IsStat)
+            {
+                // 색이 서서히 바뀌는 중: 글자와 숫자 색도 같이
+                if (v.IdleFace.TextGradient == null && v.ActiveFace.TextGradient == null) ink = MixColor(v.IdleFace.TextColor, v.ActiveFace.TextColor, v.Mix);
+                var ca = v.ActiveCounter ?? v.Counter; if (counterOn && v.Counter.Grad == null && ca.Grad == null) fill = MixColor(v.Counter.FillIdle, ca.FillActive, v.Mix);
+            }
             if (v.TextCount != count || v.CountText == null) { v.TextCount = count; v.CountText = count.ToString(System.Globalization.CultureInfo.InvariantCulture); }
             string countText = v.CountText;
 
@@ -2291,7 +2384,7 @@ namespace DMNoteKeyViewer.Core
             {
                 if (label.Length > 0)
                 {
-                    var tc = TextCmd(k, k.X, k.Y, k.W, k.H, label, ts.FontSize, lBold, ts.Italic, face.TextColor, ts.FontFamily, ts.Weight);
+                    var tc = TextCmd(k, k.X, k.Y, k.W, k.H, label, ts.FontSize, lBold, ts.Italic, ink, ts.FontFamily, ts.Weight);
                     tc.TextGrad = face.TextGradNow(now);
                     tc.Shadow = ts.Shadow; tc.Line = ts.Line;
                     Fade(ref tc, ts.Opacity);
@@ -2324,7 +2417,7 @@ namespace DMNoteKeyViewer.Core
                 float cx = counterFirst ? fx : sx, cy = counterFirst ? fy : sy;
                 if (label.Length > 0)
                 {
-                    var tc2 = TextCmd(k, lx, ly, lm[0], lm[1], label, ts.FontSize, lBold, ts.Italic, face.TextColor, ts.FontFamily, ts.Weight);
+                    var tc2 = TextCmd(k, lx, ly, lm[0], lm[1], label, ts.FontSize, lBold, ts.Italic, ink, ts.FontFamily, ts.Weight);
                     tc2.TextGrad = face.TextGradNow(now);
                     tc2.Shadow = ts.Shadow; tc2.Line = ts.Line;
                     Fade(ref tc2, ts.Opacity);
