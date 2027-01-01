@@ -1022,6 +1022,19 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       var cw2=new CamWatch();cw2.Started();int pk=0,rs=0;for(int i=0;i<60;i++){cw2.Step(1/60f,true);if(cw2.Poke())pk++;}for(int i=0;i<150;i++){if(cw2.Step(1/60f,false))rs++;if(cw2.Poke())pk++;}
       bool okw=pk==1&&rs==0;cw2.Step(1/60f,true);for(int i=0;i<50;i++){cw2.Step(1/60f,false);if(cw2.Poke())pk++;}okw&=pk==2;Console.WriteLine("cam poke "+okw);if(!okw)fail++;
     }
+    { // 캠 색 필터
+      Func<float[],float[],float,bool> nr=(u,v,tol)=>{for(int i=0;i<u.Length;i++)if(Math.Abs(u[i]-v[i])>tol)return false;return true;};
+      var ce=new Dictionary<string,object>{{"camTemp",0.0},{"camContrast",100.0}};bool okk=CamColor.From(ce)==null;ce["camTemp"]=50.0;okk&=CamColor.From(ce)!=null&&CamColor.From(ce).Same(CamColor.From(ce));
+      var w=CamColor.Make(.6f,0,1,1,1,0,"",1).Apply(.5f,.5f,.5f);okk&=w[0]>w[1]&&w[1]>w[2]&&Math.Abs(.2126f*w[0]+.7152f*w[1]+.0722f*w[2]-.5f)<.001f;
+      w=CamColor.Make(0,-.6f,1,1,1,0,"",1).Apply(.5f,.5f,.5f);okk&=w[1]>w[0]&&Math.Abs(w[0]-w[2])<.001f;
+      okk&=nr(CamColor.Make(0,0,1,1,0,0,"",1).Apply(1,0,0),new[]{.2126f,.2126f,.2126f},.001f)&&nr(CamColor.Make(0,0,1.5f,1,1,0,"",1).Apply(.4f,.2f,0),new[]{.6f,.3f,0},.001f)&&nr(CamColor.Make(0,0,1,.5f,1,0,"",1).Apply(1,.5f,0),new[]{.75f,.5f,.25f},.001f);
+      okk&=nr(CamColor.Make(0,0,1,1,1,0,"invert",1).Apply(.2f,.5f,1),new[]{.8f,.5f,0},.001f)&&nr(CamColor.Make(0,0,1,1,1,0,"invert",.5f).Apply(.2f,.9f,1),new[]{.5f,.5f,.5f},.001f)&&CamColor.Make(0,0,1,1,1,0,"mono",0)==null&&CamColor.Make(0,0,1,1,1,0,"?",1)==null;
+      okk&=nr(CamColor.Make(0,0,1,1,1,360,"",1)==null?new float[]{1}:new float[]{0},new float[]{1},0)&&nr(CamColor.Make(0,0,1,1,1,120,"",1).Apply(.5f,.5f,.5f),new[]{.5f,.5f,.5f},.002f);
+      // 자동: 회색 벽에 색을 입혀 놓고 되돌리기
+      foreach(var cast in new[]{new[]{.7f,.5f,.35f},new[]{.4f,.5f,.6f},new[]{.45f,.6f,.45f},new[]{.5f,.5f,.5f}}){var gs=new float[300];for(int i=0;i<100;i++)for(int q=0;q<3;q++)gs[i*3+q]=cast[q]*(.6f+.4f*(i%10)/10f);float at,an;bool ga=CamColor.Auto(gs,out at,out an);var cm=CamColor.Make(at/100,an/100,1,1,1,0,"",1);var z=cm==null?cast:cm.Apply(cast[0],cast[1],cast[2]);Console.WriteLine("자동 "+at+" "+an+" → "+string.Join(" ",Array.ConvertAll(z,v=>v.ToString("0.000"))));okk&=ga&&Math.Abs(z[0]-z[1])<.01f&&Math.Abs(z[1]-z[2])<.01f;}
+      float t9,n9;okk&=!CamColor.Auto(new float[300],out t9,out n9);
+      Console.WriteLine("cam color "+okk);if(!okk)fail++;
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

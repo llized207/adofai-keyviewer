@@ -91,7 +91,7 @@ Ctrl+F10 → [프리셋] → [편집 열기]로 DM Note의 편집 화면을 참�
 - 보조키: 누르면 키는 안 눌리고 그 자리에서 노트만 올라오는 키를 키마다 따로 정하기 (여러 키 묶기 가능, 색·이미지·속도 등은 기본 키와 따로)
 - 이미지: 원본 크기·원본 비율로 한 번에 맞추기 (이미지를 넣은 키도), 그림 모양을 따라가는 외곽선·그림자, 회전, 기준점, 포즈, whileHeld / onPress, easing
 - 짚톡: 마이크에 말하는 동안 다른 이미지로 바뀌는 이미지 (말 안 할 때·말할 때 이미지, 튀어 오르기, 감도 조절, 키보드 소리 등을 걸러 내는 잡음 제거. 윈도우만)
-- 캠: 캠마다 화질 고르기 (자동이면 화면이 나오는 화질을 스스로 찾아요)
+- 캠: 캠마다 화질 고르기 (자동이면 화면이 나오는 화질을 스스로 찾아요), 화이트 밸런스(자동 / 색온도·틴트), 밝기·대비·채도·색조, 필터(흑백, 세피아, 빈티지, 선명한 색, 색 반전)
 - 외곽선 추가: 키·KPS 칸·이미지·캠의 원래 외곽선 위에 외곽선을 8개까지 겹치기 (색·그라데이션·두께·바깥으로 나가는 정도를 따로)
 - KPS·AVG·MAX·Total 칸: 이름·숫자 배치(안쪽/바깥), 숫자 색, 숫자 튀는 효과. 누른 횟수는 탭마다 저장
 - 키 카운터 표시, 키마다 누른 횟수 직접 정하기 (편집 창의 카운터 탭), 내보내고 불러올 때 누른 횟수도 같이
@@ -219,7 +219,7 @@ You can also open it with Ctrl+F10 → [Preset] → [Open editor]. It runs insid
 - Sub key: give a key one or more extra keys that only send up notes from its spot, without pressing the key itself (its color, image, speed and other note settings are separate)
 - Images: one-click actual size or original aspect ratio (also for keys with an image), outline and shadow that follow the picture's shape, rotation, pivot, poses, whileHeld / onPress, easing
 - Talk image: an image that switches to another one while you speak into your microphone (separate images for speaking and not speaking, a jump effect, mic sensitivity, and noise removal that filters out keyboard and other background sounds; Windows only)
-- Webcam: choose the quality per camera (Auto finds one that actually shows a picture)
+- Webcam: choose the quality per camera (Auto finds one that actually shows a picture), adjust white balance (auto, or temperature and tint), brightness, contrast, saturation and hue, and apply filters (black & white, sepia, vintage, vivid, inverted)
 - Extra outlines: stack up to 8 outlines on top of the original one on keys, stat boxes, images and cams, each with its own color or gradient, thickness and outward offset
 - KPS, AVG, MAX and Total boxes: label and number layout (inside/outside), number color, number bounce effect. Press counts are saved per tab
 - Counters on keys, with a press count you can set by hand for each key (Counter tab in the editor); exported files carry the press counts too

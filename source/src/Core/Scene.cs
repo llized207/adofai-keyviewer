@@ -24,6 +24,8 @@ namespace DMNoteKeyViewer.Core
         public float Volume, Speed;
         public float Start, End;               // 재생 구간 (초). End 0 = 끝까지
         public float Brightness = 1, Contrast = 1;
+        /// <summary>캠 색 필터. 없으면 null (그대로).</summary>
+        public CamColor Color;
 
         /// <summary>모니터 화면 요소 (media = "screen"). Monitor·MonitorId: 어느 모니터인지, Owner: 고른 컴퓨터 표시 (다른 컴퓨터에선 안 보여요).</summary>
         public bool Screen, Cursor;
@@ -58,7 +60,7 @@ namespace DMNoteKeyViewer.Core
                     Device = "", Puppet = true, Id = J.Str(raw, "id", "") ?? "", Path = J.Str(raw, "puppetFile", "") ?? "",
                     Face = J.Str(raw, "puppetFace", "basic") ?? "basic", Look = J.Str(raw, "puppetView", "full") ?? "full", Follow = J.Str(raw, "puppetGaze", "mouse") == "mouse",
                 };
-            if (!IsVideo(raw)) return new CamRef { Device = J.Str(raw, "device", "") ?? "" };
+            if (!IsVideo(raw)) return new CamRef { Device = J.Str(raw, "device", "") ?? "", Id = J.Str(raw, "id", "") ?? "", Color = CamColor.From(raw) };
             return new CamRef
             {
                 Device = "", Video = true, Id = J.Str(raw, "id", "") ?? "", Path = J.Str(raw, "videoPath", "") ?? "",

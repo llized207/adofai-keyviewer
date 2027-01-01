@@ -188,6 +188,38 @@ namespace DMNoteKeyViewer
             string dev = Resolve(r.Device);
             if (dev == null) return null;
             var c = Open(dev);
+            var shown = Shown(c);
+            return r.Color == null || shown == null ? shown : CamFilter.Get(dev + "|" + r.Id, c, shown, r.Color);
+        }
+
+        /// <summary>색 필터가 다시 그려야 하는지 보게: 지금 보여줄 화면과, 이번 프레임에 새 장면이 왔는지.</summary>
+        internal static Texture Source(object cam, out bool fresh)
+        {
+            var c = (Cam)cam; Cam now;
+            if (!live.TryGetValue(c.Dev, out now) || now != c) { fresh = false; return null; }
+            var t = Shown(c);
+            fresh = ReferenceEquals(t, c.Tex) && c.Tex != null && c.Tex.didUpdateThisFrame;
+            return t;
+        }
+
+        /// <summary>지금 장면의 평균 색으로 화이트 밸런스 값을 구해요 (-100~100). 영상이 아직 없으면 false.</summary>
+        public static bool AutoWhite(string device, out float temp, out float tint)
+        {
+            temp = tint = 0; Cam c; string dev = Resolve(device);
+            if (dev == null || !live.TryGetValue(dev, out c) || c.Tex == null || !c.Watch.Fed || c.Tex.width <= 16) return false;
+            const int N = 16; var rgb = new float[N * N * 3]; int k = 0;
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    var p = c.Tex.GetPixel((int)((x + 0.5f) * c.Tex.width / N), (int)((y + 0.5f) * c.Tex.height / N));
+                    rgb[k++] = p.r; rgb[k++] = p.g; rgb[k++] = p.b;
+                }
+            return CamColor.Auto(rgb, out temp, out tint);
+        }
+
+        static Texture Shown(Cam c)
+        {
+            string dev = c.Dev;
             var t = c.Tex;
             if (c.Gone) return null;
             if (t == null) return Last(c);
@@ -208,6 +240,7 @@ namespace DMNoteKeyViewer
         /// <summary>매 프레임 (Update): 영상 확인·멈춤 감시.</summary>
         public static void Tick(bool editorOpen)
         {
+            CamFilter.Tick();
             if (live.Count == 0) return;
             float now = Time.unscaledTime;
             // 첫 장면 1.5초 뒤 한 번: 검은 화면이면 다른 방식으로 다시 켜기
@@ -314,7 +347,7 @@ namespace DMNoteKeyViewer
             }
         }
 
-        public static void StopAll() { StopPuppets(); Keep(null); KeepVideos(null); StopMonitors(); lastKeep = null; }
+        public static void StopAll() { CamFilter.Clear(); StopPuppets(); Keep(null); KeepVideos(null); StopMonitors(); lastKeep = null; }
 
         // ── 버츄얼 (PuppetManager) ── 여기서 오류가 나도 키뷰어는 계속 그려지게 감싸요
         static bool pupUsed, pupErr;

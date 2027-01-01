@@ -763,9 +763,42 @@ namespace DMNoteKeyViewer
             });
             if (!video) a.Rows.Add(Num("copa", "불투명도", "opacity", 100, "%", el, 0, 100));
             cards.Add(a);
+            if (!video && !screen) BuildCamColor(cards, el);
             if (video) BuildVideoCards(cards, el);
             BuildCamCrop(cards, el);
             BuildCamShape(cards, el);
+        }
+
+        /// <summary>캠 색 필터 카드.</summary>
+        void BuildCamColor(List<CardDef> cards, Dictionary<string, object> el)
+        {
+            var q = new CardDef();
+            if (CamFilter.Failed) { q.Rows.Add(new Row { Kind = RK.Info, Label = "이 게임 버전에서는 캠 필터를 쓸 수 없어요" }); cards.Add(q); return; }
+            q.Rows.Add(new Row
+            {
+                Kind = RK.Dropdown, Label = "캠 필터", Options = Opts("없음", "", "흑백", "mono", "세피아", "sepia", "빈티지", "vintage", "선명한 색", "vivid", "색 반전", "invert"),
+                GetS = () => J.Str(el, "camFilter", "") ?? "", SetS = v => { if (v.Length > 0) el["camFilter"] = v; else el.Remove("camFilter"); Changed(); },
+            });
+            if (!string.IsNullOrEmpty(J.Str(el, "camFilter"))) q.Rows.Add(Num("cfam", "필터 세기", "camFilterAmount", 100, "%", el, 0, 100));
+            q.Rows.Add(new Row { Kind = RK.Button, Label = "화이트 밸런스", Suffix = "자동", Click = () => AutoWhite(el) });
+            q.Rows.Add(Num("cftm", "색온도", "camTemp", 0, "", el, -100, 100));
+            q.Rows.Add(Num("cftn", "틴트", "camTint", 0, "", el, -100, 100));
+            q.Rows.Add(Num("cfbr", "밝기", "camBrightness", 100, "%", el, 0, 200));
+            q.Rows.Add(Num("cfco", "대비", "camContrast", 100, "%", el, 0, 200));
+            q.Rows.Add(Num("cfsa", "채도", "camSaturation", 100, "%", el, 0, 200));
+            q.Rows.Add(Num("cfhu", "색조", "camHue", 0, "°", el, -180, 180));
+            if (CamColor.From(el) != null)
+                q.Rows.Add(new Row { Kind = RK.Button, Label = "필터 지우기", Suffix = "초기화", Click = () => { foreach (var k in CamColor.Keys) el.Remove(k); Changed(); } });
+            cards.Add(q);
+        }
+
+        void AutoWhite(Dictionary<string, object> el)
+        {
+            float t, n;
+            if (!CamManager.AutoWhite(J.Str(el, "device", ""), out t, out n)) { Toast("캠 영상이 없거나 너무 밝거나 어두워서 못 맞췄어요"); return; }
+            el["camTemp"] = (double)t; el["camTint"] = (double)n;
+            Changed();
+            Toast("지금 화면에 맞췄어요. 색온도·틴트로 더 다듬을 수 있어요");
         }
 
         void BuildCamCrop(List<CardDef> cards, Dictionary<string, object> el)

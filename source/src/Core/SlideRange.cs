@@ -40,6 +40,7 @@ namespace DMNoteKeyViewer.Core
             { "gsp", new float[] { 500, 10000 } }, { "ksens", new float[] { 0, 5 } }, { "csens", new float[] { 0.1f, 5 } }, { "cret", new float[] { 0, 999 } }, { "cdot", new float[] { 1, 60 } }, { "ctms", new float[] { 0, 2000 } }, { "ctw", new float[] { 0, 20 } },
             // 캠·영상
             { "copa", new float[] { 0, 100 } }, { "cl", new float[] { 0, 90 } }, { "cr", new float[] { 0, 90 } }, { "ct", new float[] { 0, 90 } }, { "cb", new float[] { 0, 90 } },
+            { "cfam", new float[] { 0, 100 } }, { "cftm", new float[] { -100, 100 } }, { "cftn", new float[] { -100, 100 } }, { "cfbr", new float[] { 0, 200 } }, { "cfco", new float[] { 0, 200 } }, { "cfsa", new float[] { 0, 200 } }, { "cfhu", new float[] { -180, 180 } },
             { "vspd", new float[] { 10, 400 } }, { "vvol", new float[] { 0, 100 } }, { "vbri", new float[] { 0, 200 } }, { "vcon", new float[] { 0, 200 } }, { "vscale", new float[] { 1, 300 } }, { "pmic", new float[] { 10, 400 } }, { "tkj", new float[] { 0, 60 } }, { "tkh", new float[] { 0, 1000 } }, { "vst", new float[] { 0, 60 } }, { "ven", new float[] { 0, 60 } },
             // 이미지·스프라이트
             { "tms", new float[] { 0, 1000 } }, { "pms", new float[] { 1, 2000 } }, { "ibri", new float[] { 0, 200 } }, { "icon", new float[] { 0, 200 } }, { "isat", new float[] { 0, 200 } }, { "ihue", new float[] { -180, 180 } }, { "iopa", new float[] { 0, 100 } },

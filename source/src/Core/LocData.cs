@@ -1094,6 +1094,20 @@ namespace DMNoteKeyViewer.Core
             new[] { "PNG로 저장했어요: {0} ({1})", "Saved as PNG: {0} ({1})", "已存为 PNG: {0} ({1})", "PNGで保存しました: {0} ({1})" },
             new[] { "다음에 칠하는 것부터 적용돼요", "Applies from your next stroke", "从下一笔开始生效", "次に塗る所から反映されます" },
             new[] { "이 컴퓨터에 없는 폰트라 기본 폰트로 보여요", "Font not on this PC, using default", "此电脑没有该字体，使用默认字体", "このPCにない字体。既定で表示中" },
+            new[] { "캠 필터", "Camera filter", "摄像头滤镜", "カメラフィルター" },
+            new[] { "흑백", "Black & white", "黑白", "白黒" },
+            new[] { "세피아", "Sepia", "怀旧棕", "セピア" },
+            new[] { "빈티지", "Vintage", "复古", "ビンテージ" },
+            new[] { "선명한 색", "Vivid", "鲜艳", "鮮やか" },
+            new[] { "색 반전", "Invert colors", "反色", "色反転" },
+            new[] { "필터 세기", "Filter strength", "滤镜强度", "フィルターの強さ" },
+            new[] { "화이트 밸런스", "White balance", "白平衡", "ホワイトバランス" },
+            new[] { "색온도", "Temperature", "色温", "色温度" },
+            new[] { "틴트", "Tint", "色调偏移", "色かぶり" },
+            new[] { "필터 지우기", "Clear filters", "清除滤镜", "フィルターを消す" },
+            new[] { "이 게임 버전에서는 캠 필터를 쓸 수 없어요", "Camera filters don't work on this game version", "此游戏版本无法使用摄像头滤镜", "このゲームのバージョンでは使えません" },
+            new[] { "캠 영상이 없거나 너무 밝거나 어두워서 못 맞췄어요", "Couldn't adjust: no camera picture, or it's too bright or dark", "无法调整：没有画面，或画面过亮或过暗", "調整できません。映像がないか、明るすぎるか暗すぎます" },
+            new[] { "지금 화면에 맞췄어요. 색온도·틴트로 더 다듬을 수 있어요", "Matched to the current picture. Fine-tune with Temperature and Tint", "已按当前画面调整，可用色温和色调偏移微调", "今の映像に合わせました。色温度と色かぶりで微調整できます" },
         };
     }
 }
