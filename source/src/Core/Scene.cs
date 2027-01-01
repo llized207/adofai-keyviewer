@@ -1863,18 +1863,48 @@ namespace DMNoteKeyViewer.Core
                             }
                         }
                     }
-                    if (spans.Count == 0 || pass == 1 && v.Note.Bare && v.Note.BorderWidth <= 0) continue;
+                    if (spans.Count == 0) continue;
+                    bool noBody = v.Note.Bare && v.Note.BorderWidth <= 0;
+                    if (v.Note.GlowFull)
+                    {
+                        // 키 전체 글로우는 DM Note처럼 노트마다 빛 → 본체 순서라, 먼저 그린 (아래) 노트 위로도 빛이 번져요
+                        if (pass == 1) AddLit(v, spans, cmds, noBody);
+                        continue;
+                    }
+                    if (pass == 1 && noBody) continue;
                     // 같은 조각끼리 모아 그려요 (같은 텍스처가 이어지면 한 번에 그려져요).
                     // 한 레인의 노트끼리는 겹치지 않아서 순서를 바꿔도 결과가 같아요.
-                    int pieces = pass == 0 ? 3 : 5;
-                    for (int pc = 0; pc < pieces; pc++)
-                        for (int si = 0; si < spans.Count; si++)
-                        {
-                            var sp = spans[si];
-                            if (pass == 0) AddGlow(v, sp.Key, sp.Value, cmds, pc);
-                            else AddBody(v, sp.Key, sp.Value, cmds, pc);
-                        }
+                    AddPieces(v, spans, 0, spans.Count, cmds, pass == 0);
                 }
+        }
+
+        void AddPieces(KeyVis v, List<KeyValuePair<float, float>> spans, int from, int to, List<DrawCmd> cmds, bool glow)
+        {
+            int pieces = glow ? 3 : 5;
+            for (int pc = 0; pc < pieces; pc++)
+                for (int si = from; si < to; si++)
+                {
+                    var sp = spans[si];
+                    if (glow) AddGlow(v, sp.Key, sp.Value, cmds, pc);
+                    else AddBody(v, sp.Key, sp.Value, cmds, pc);
+                }
+        }
+
+        /// <summary>키 전체 글로우인 레인. 빛이 이웃 노트에 안 닿는 것끼리는 모아 그리고, 닿으면 오래된 노트부터 하나씩 (새 노트의 빛이 위로).</summary>
+        void AddLit(KeyVis v, List<KeyValuePair<float, float>> spans, List<DrawCmd> cmds, bool noBody)
+        {
+            float g = v.TrackTex.GlowSize; int n = spans.Count;
+            bool up = n < 2 || spans[0].Key >= spans[n - 1].Key; if (v.Cfg.Reverse) up = !up; // 첫 칸이 오래된 노트인지
+            if (!up) spans.Reverse();
+            for (int a = 0; a < n;)
+            {
+                int b = a + 1;
+                while (b < n && Math.Max(spans[b].Key - spans[b - 1].Value, spans[b - 1].Key - spans[b].Value) >= g) b++;
+                AddPieces(v, spans, a, b, cmds, true);
+                if (!noBody) AddPieces(v, spans, a, b, cmds, false);
+                a = b;
+            }
+            if (!up) spans.Reverse();
         }
 
         // ── 노트 이미지 ──
