@@ -104,6 +104,28 @@ namespace DMNoteKeyViewer.Core
             return best;
         }
 
+        static bool Is(Face f, string family)
+        {
+            if (string.Equals(f.Family, family, StringComparison.OrdinalIgnoreCase)) return true;
+            foreach (var s in f.Names) if (string.Equals(s, family, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// 유니티가 이름으로 여는 것보다 이 파일이 더 맞으면 그 파일 (유니티는 보통·굵게 둘만 골라요). named: 유니티가 아는 이름인지.
+        /// allBold: 이 이름의 글꼴이 다 굵은 것뿐이라 굵게를 또 씌우면 안 되는지.
+        /// </summary>
+        public static Face Better(List<Face> all, string family, int weight, bool named, out bool allBold)
+        {
+            allBold = false; int n = 0, thin = 0;
+            foreach (var f in all) if (Is(f, family)) { n++; if (f.Weight < 600) thin++; }
+            if (n == 0) return null;
+            allBold = thin == 0;
+            var best = Pick(all, family, weight);
+            if (!named) return best;
+            return n > 1 && Math.Abs(best.Weight - weight) < Math.Abs((weight >= 600 ? 700 : 400) - weight) ? best : null;
+        }
+
         static byte[] Get(FileStream fs, long at, int n)
         {
             var b = new byte[n]; fs.Position = at;

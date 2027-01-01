@@ -424,6 +424,7 @@ namespace DMNoteKeyViewer
             else
                 text.Rows.Add(new Row { Kind = RK.TextIn, Id = "text", Label = "텍스트", GetS = () => J.Str(el, "displayText", ""), SetS = v => { el["displayText"] = v; Changed(); }, Placeholder = DefaultKeyText });
             text.Rows.Add(FontBtn("폰트", false));
+            if (FontLib.Missing(J.Str(el, TextKey(el, "fontFamily")), (int)J.Num(el, TextKey(el, "fontWeight"), 400))) text.Rows.Add(new Row { Kind = RK.Info, Label = "이 컴퓨터에 없는 폰트라 기본 폰트로 보여요" });
             string sizeKey = act ? "activeFontSize" : "fontSize", weightKey = act ? "activeFontWeight" : "fontWeight";
             var fsz = Num(act ? "afs" : "fs", "폰트 크기", sizeKey, 16, "px", el, 1, 300);
             fsz.GetN = () => J.Num(el, TextKey(el, "fontSize"), 16);
@@ -1323,8 +1324,20 @@ namespace DMNoteKeyViewer
         {
             captureAppend = append; captureCb = null; // 다른 키 받기를 기다리던 중이었으면 그건 그만
             capturing = true;
-            captureFrom = InputHook.Now + 0.25; // 누른 마우스 클릭은 무시
+            captureFrom = InputHook.Now; // 키보드는 바로 받고, 마우스만 잠깐 무시해요 (지금 단추를 누른 그 클릭)
             ov.InputCapture = OnCapture;
+        }
+
+        float takenAt = -10; KeyCode takenKey;
+
+        /// <summary>방금 키로 받은 그 누름이 편집 창 단축키로 또 먹히지 않게 (Delete를 넣으면 키가 지워지고, 방향키를 넣으면 밀리던 것). 꾹 눌러 반복되는 것까지.</summary>
+        bool CaptureTook(Event e)
+        {
+            if (e.type == EventType.KeyUp) { if (e.keyCode == takenKey) takenKey = KeyCode.None; return false; }
+            if (e.type != EventType.KeyDown || e.keyCode == KeyCode.None) return false;
+            if (Time.unscaledTime - takenAt < 0.15f && takenKey == KeyCode.None) { takenKey = e.keyCode; takenAt = -10; }
+            else if (takenKey != KeyCode.None && e.keyCode != takenKey) takenKey = KeyCode.None;
+            return takenKey != KeyCode.None;
         }
 
         void CancelCapture()
@@ -1337,8 +1350,10 @@ namespace DMNoteKeyViewer
 
         void OnCapture(InputEvent ev)
         {
-            if (!capturing || !ev.Down || ev.Time < captureFrom || ev.Labels == null || ev.Labels.Length == 0) return;
+            if (!capturing || !ev.Down || ev.Labels == null || ev.Labels.Length == 0) return;
             string label = ev.Labels[0];
+            if (ev.Time < captureFrom + (label.StartsWith("MOUSE", StringComparison.Ordinal) ? 0.25 : 0)) return;
+            takenAt = Time.unscaledTime; takenKey = KeyCode.None;
             bool append = captureAppend;
             var cb = captureCb;
             CancelCapture();

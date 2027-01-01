@@ -429,7 +429,7 @@ namespace DMNoteKeyViewer
             if (animJob == null || !animJob.Done) { if (pDrag == 0 && !paint.Busy) anim.Poll(); return; }
             var j = animJob; animJob = null;
             if (j.Err != null || j.Data == null) { if (j.Err != null) Main.Log("그림판: 장면을 묶지 못했어요: " + j.Err); Toast(Loc.F("저장하지 못했어요: {0}", j.Err != null ? j.Err.Message : "?")); return; }
-            string size = j.Data.Length >= 1000000 ? (j.Data.Length / 1000000f).ToString("0.0") + "MB" : Math.Max(1, j.Data.Length / 1000) + "KB";
+            string size = SizeText(j.Data.Length);
             if (j.Path != null) { Toast(Loc.F("GIF로 저장했어요: {0} ({1})", Path.GetFileName(j.Path), size)); return; }
             ApplyAnim(j, size);
         }

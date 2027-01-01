@@ -109,8 +109,10 @@ namespace DMNoteKeyViewer
 
         /// <summary>글꼴 하나. realBold: 굵은 파일을 골랐으면 true (가짜 굵게를 안 씌워요).</summary>
         // 빠른 길: 같은 family 문자열·굵기 → 결과 (매 프레임 글자마다 불려서 문자열을 만들지 않게)
-        static readonly Dictionary<string, Entry> fastN = new Dictionary<string, Entry>();
-        static readonly Dictionary<string, Entry> fastB = new Dictionary<string, Entry>();
+        // 굵기(100 단위)마다 따로: 600과 800이 섞이면 먼저 불러온 굵기로 다 보여요
+        static readonly Dictionary<string, Entry>[] fastW = new Dictionary<string, Entry>[11];
+        static int Step(int weight) { return Mathf.Clamp(Mathf.RoundToInt(weight / 100f), 1, 10); }
+        static void ClearFast() { foreach (var f in fastW) if (f != null) f.Clear(); retryAt.Clear(); }
         static readonly Dictionary<string, float> retryAt = new Dictionary<string, float>();
         static object fastPreset;
 
@@ -126,15 +128,15 @@ namespace DMNoteKeyViewer
             realBold = false; outline = null;
             if (string.IsNullOrEmpty(family)) family = "Pretendard Variable"; // DM Note 기본 글꼴
             var p = Overlay.Instance != null ? Overlay.Instance.CurrentPreset : null;
-            if (!ReferenceEquals(fastPreset, p)) { fastPreset = p; fastN.Clear(); fastB.Clear(); retryAt.Clear(); }
-            var fast = weight >= 600 ? fastB : fastN;
+            if (!ReferenceEquals(fastPreset, p)) { fastPreset = p; ClearFast(); }
+            int step = Step(weight); var fast = fastW[step] ?? (fastW[step] = new Dictionary<string, Entry>());
             Entry e;
             if (fast.TryGetValue(family, out e)) { realBold = e.RealBold; outline = e.Outline; return e.Font; }
             // 받는 중이면 0.5초마다만 다시 확인
-            string rk = weight >= 600 ? "b" + family : family;
+            string rk = step + "|" + family;
             float t;
             if (retryAt.TryGetValue(rk, out t) && Time.unscaledTime < t) return null;
-            string key = Norm(family) + "|" + (weight >= 600 ? "b" : "n") + "|" + (p != null ? p.GetHashCode() : 0);
+            string key = Norm(family) + "|" + step + "|" + (p != null ? p.GetHashCode() : 0);
             if (!cache.TryGetValue(key, out e)) e = Resolve(p, family, weight);
             if (e == null) { retryAt[rk] = Time.unscaledTime + 0.5f; return null; }
             cache[key] = e;
@@ -180,22 +182,47 @@ namespace DMNoteKeyViewer
                     if (path != null) return LoadFile(path, family, bold);
                     lock (gate)
                     {
-                        if (downloadFailed.Contains(url)) return OsOrDefault(family);
+                        if (downloadFailed.Contains(url)) return OsOrDefault(family, weight);
                         if (!downloading.Contains(url)) { downloading.Add(url); StartDownload(url, stem); }
                     }
                     return null;
                 }
             }
-            return OsOrDefault(it != null ? it.Name : family);
+            return OsOrDefault(it != null ? it.Name : family, weight);
         }
 
-        static Entry OsOrDefault(string family)
+        /// <summary>윈도우에 설치된 글꼴. 이름이 다른 언어로 적혀 있거나 (맑은 고딕 = Malgun Gothic) 굵기가 여러 개인 글꼴은 파일에서 직접 찾아요. 아직 읽는 중이면 null.</summary>
+        static Entry OsOrDefault(string family, int weight)
         {
             OsFontNames();
             string n = family.Trim().Trim('\'', '"');
-            if (osNames.Contains(n)) return new Entry { Font = Os(n) };
-            if (Norm(n) == "pretendard variable" && osNames.Contains("Pretendard")) return new Entry { Font = Os("Pretendard") };
+            if (Norm(n) == "pretendard variable" && !osNames.Contains(n) && osNames.Contains("Pretendard")) n = "Pretendard";
+            bool named = osNames.Contains(n);
+            var all = osFaces;
+            if (all == null)
+            {
+                StartScan(); // 다 읽으면 다시 골라요
+                return named ? new Entry { Font = Os(n) } : null;
+            }
+            bool bold; var face = FontFiles.Better(all, n, weight, named, out bold);
+            if (face != null)
+            {
+                var o = LoadText(face.Path + "|" + face.Index, () => File.ReadAllBytes(face.Path), face.Index);
+                if (o != null) { Version++; return new Entry { Outline = o, RealBold = face.Weight >= 600 }; }
+            }
+            if (named) return new Entry { Font = Os(n), RealBold = bold };
+            if (missing.Add(n)) Main.Log("이 컴퓨터에 없는 글꼴이라 기본 글꼴로 보여요: " + n);
             return new Entry { Failed = true };
+        }
+        static readonly HashSet<string> missing = new HashSet<string>();
+
+        /// <summary>찾아봤는데 없어서 기본 글꼴로 보이는 중인지 (편집 창 안내).</summary>
+        public static bool Missing(string family, int weight)
+        {
+            if (string.IsNullOrEmpty(family)) family = "Pretendard Variable";
+            bool rb; Get(family, weight, out rb);
+            Entry e; var f = fastW[Step(weight)];
+            return f != null && f.TryGetValue(family, out e) && e.Failed;
         }
 
         /// <summary>파일 글꼴은 직접 읽어서 그려요 (Unity가 파일 글꼴을 못 그려요).</summary>
@@ -249,25 +276,31 @@ namespace DMNoteKeyViewer
                 lock (gate)
                 {
                     downloading.Remove(url);
-                    if (!ok) downloadFailed.Add(url);
+                    if (!ok) { downloadFailed.Add(url); failedAt = DateTime.UtcNow; }
                     clearRequested = true;
                 }
             }) { IsBackground = true, Name = "DMNoteKeyViewer.Font" }.Start();
         }
 
         static bool clearRequested;
+        static DateTime failedAt; static int failTries; // 인터넷이 잠깐 끊겼던 거면 1분 뒤 다시 받아요 (다섯 번까지)
 
 
         /// <summary>메인 스레드에서 매 프레임: 받은 글꼴을 다음 Get에서 쓰게 해요.</summary>
         public static void Pump()
         {
             bool c;
-            lock (gate) { c = clearRequested; clearRequested = false; }
-            if (c) { FileText.Clear(); lineFonts.Clear(); cache.Clear(); fastN.Clear(); fastB.Clear(); retryAt.Clear(); Version++; }
+            lock (gate)
+            {
+                if (downloadFailed.Count > 0 && failTries < 5 && downloading.Count == 0 && (DateTime.UtcNow - failedAt).TotalSeconds > 60 && !GameState.IsPlaying())
+                { failTries++; downloadFailed.Clear(); clearRequested = true; }
+                c = clearRequested; clearRequested = false;
+            }
+            if (c) { FileText.Clear(); lineFonts.Clear(); cache.Clear(); ClearFast(); Version++; }
         }
 
         /// <summary>프리셋을 바꾸거나 글꼴을 추가·삭제했을 때.</summary>
-        public static void Invalidate() { FileText.Clear(); lineFonts.Clear(); cache.Clear(); fastN.Clear(); fastB.Clear(); retryAt.Clear(); Version++; }
+        public static void Invalidate() { FileText.Clear(); lineFonts.Clear(); cache.Clear(); ClearFast(); Version++; }
 
         // ── 그림판 텍스트: 굵기마다 다른 파일까지 골라서, 직접 그릴 글꼴로 ──
         static List<FontFiles.Face> osFaces;           // 설치된 글꼴 (다른 스레드에서 한 번 읽어요)
@@ -300,6 +333,7 @@ namespace DMNoteKeyViewer
                 catch (Exception e) { Main.Log("설치된 글꼴을 읽지 못했어요: " + e.Message); }
                 osFaces = list;
                 scanVersion++;
+                lock (gate) clearRequested = true;
             }) { IsBackground = true, Name = "DMNoteKeyViewer.FontScan" }.Start();
         }
 

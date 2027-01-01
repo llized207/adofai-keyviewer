@@ -238,7 +238,20 @@ namespace DMNoteKeyViewer
             // 영상이 멈췄으면 다시 켜요 (곡을 불러오며 게임이 몇 초 멈추면 캠이 끊길 때가 있어요)
             foreach (var c in live.Values)
             {
-                if (!c.Watch.Step(Time.unscaledDeltaTime, c.Tex != null && c.Tex.didUpdateThisFrame)) continue;
+                bool fresh = c.Tex != null && c.Tex.didUpdateThisFrame; float gap = c.Watch.Stale; bool had = c.Watch.Fed;
+                bool again = c.Watch.Step(Time.unscaledDeltaTime, fresh);
+                if (fresh && had && gap > 0.7f) Main.Log("캠 영상이 " + gap.ToString("0.0") + "초 끊겼다가 이어졌어요 (" + SceneName() + ")");
+                if (!again)
+                {
+                    if (c.Tex != null && c.Watch.Poke())
+                    {
+                        // 보정처럼 다른 화면으로 넘어갈 때 재생만 멈췄으면 바로 이어요
+                        bool was = c.Tex.isPlaying; float t0 = Time.realtimeSinceStartup;
+                        try { if (was) c.Tex.Pause(); c.Tex.Play(); } catch (Exception) { }
+                        Main.Log("캠 영상이 끊겨서 재생을 이어요: " + c.Dev + " (" + SceneName() + ", 재생 " + was + ", " + (Time.realtimeSinceStartup - t0).ToString("0.00") + "초)");
+                    }
+                    continue;
+                }
                 ReadNames();
                 if (Array.IndexOf(names, c.Dev) < 0)
                 {
@@ -256,6 +269,8 @@ namespace DMNoteKeyViewer
                 return;
             }
         }
+
+        static string SceneName() { try { return UnityEngine.SceneManagement.SceneManager.GetActiveScene().name; } catch (Exception) { return "?"; } }
 
         /// <summary>편집 창 자리 표시용: 이 캠의 상태 글.</summary>
         public static string Status(CamRef r)

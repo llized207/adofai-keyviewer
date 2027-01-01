@@ -84,7 +84,8 @@ namespace DMNoteKeyViewer
             {
                 PSlide(e, "ns", "굵기", x, ref y, w, ref nukSize, 1, MaxBrush, true, "px");
                 PSlide(e, "np", "넓히는 정도", x, ref y, w, ref nukSpread, 0, 1, false, "%");
-                Ui.Text(Ui.R(x, y, w, 34), "0%면 칠한 곳만 바뀌어요", 10.5f, Ui.Dim, TextAnchor.UpperLeft);
+                Ui.Text(Ui.R(x, y, w, 16), "0%면 칠한 곳만 바뀌어요", 10.5f, Ui.Dim, TextAnchor.UpperLeft);
+                Ui.Text(Ui.R(x, y + 16, w, 16), "다음에 칠하는 것부터 적용돼요", 10.5f, Ui.Dim, TextAnchor.UpperLeft);
             }
             else
             {
@@ -105,10 +106,10 @@ namespace DMNoteKeyViewer
             }
             // 막대를 놓으면 방금 한 것을 다시
             if (!live || nukJob != null || e.type != EventType.Repaint || Input.GetMouseButton(0)) return;
-            var d = nukLast; bool redo;
+            var d = nukLast; bool redo = false;
             switch (d.Kind)
             {
-                case "keep": case "erase": redo = d.Kind == nukMode && d.Spread != nukSpread; break;
+                case "keep": case "erase": break; // 넓히는 정도는 다음에 칠하는 것부터 (이미 딴 곳은 그대로)
                 case "line": redo = nukMode == "line" && (d.Range != nukRange || d.Keep != nukKeep || d.Add != nukAdd); break;
                 case "ai": redo = (nukMode == "ai" || nukMode == "auto") && (d.Range != nukRange || d.Keep != nukKeep); break;
                 default: redo = (nukMode == "bg" || nukMode == "auto") && (d.Tol != nukTol || d.Keep != nukKeep); break;

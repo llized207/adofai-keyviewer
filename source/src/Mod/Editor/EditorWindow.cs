@@ -320,7 +320,9 @@ namespace DMNoteKeyViewer
 
         void HandleKeys(Event e)
         {
+            if (CaptureTook(e)) { e.Use(); return; }
             if (e.type != EventType.KeyDown) return;
+            if (capturing && e.keyCode != KeyCode.Escape) { e.Use(); return; } // 키를 기다리는 동안은 단축키가 아니라 넣을 키예요
             if (pop != Pop.CloseConfirm && !capturing && Shortcuts.Is(e, Act.Editor)) { CommitEditIfAny(); RequestClose(false); e.Use(); return; } // 단축키 = 편집 창 닫기
             if (editId != null) return;
             if (GUI.GetNameOfFocusedControl() == SearchCtl)

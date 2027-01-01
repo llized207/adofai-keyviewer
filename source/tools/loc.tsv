@@ -1081,3 +1081,7 @@ GIF로 저장했어요: {0} ({1})	Saved as GIF: {0} ({1})	已存为 GIF: {0} ({1
 캠 화질	Cam quality	摄像头画质	カメラ画質
 캠 기본값	Cam default	摄像头默认值	カメラの既定値
 한 가지 색만 와요. 캠 화질을 바꿔 보세요	Solid color only. Try another quality	只有单一颜色，请更换画质	単色のみ。画質を変えてください
+PNG로 저장	Save as PNG	存为 PNG	PNGで保存
+PNG로 저장했어요: {0} ({1})	Saved as PNG: {0} ({1})	已存为 PNG: {0} ({1})	PNGで保存しました: {0} ({1})
+다음에 칠하는 것부터 적용돼요	Applies from your next stroke	从下一笔开始生效	次に塗る所から反映されます
+이 컴퓨터에 없는 폰트라 기본 폰트로 보여요	Font not on this PC, using default	此电脑没有该字体，使用默认字体	このPCにない字体。既定で表示中

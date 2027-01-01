@@ -998,6 +998,30 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
       OkN("anim write " + awExt, awSame && awExt == (awSoft ? "png" : "gif") && AnimCodec.Moves(awD) && Math.Abs(awI.TotalMs - 318) <= (awSoft ? 0 : 5));
       OkN("anim write stop", AnimWrite.Encode(5, i => awFr[i], awDl, 41, 23, null, () => true, out awExt) == null);
     }
+    { // 또렷함 100%: 흐린 픽셀 없이
+      Func<PaintTool,float,float,float,float,float,int[]> dab=(tl,sz,x0,y0,x1,y1)=>{var px=new byte[40*40*4];if(tl!=PaintTool.Pen)for(int i=0;i<px.Length;i++)px[i]=(byte)(tl==PaintTool.Eraser||i%4==3?255:(i*37)%251);
+        var pd=new PaintDoc(40,40,px);pd.Begin(tl,sz,1,1,new RGBA(1,0,0,1),tl==PaintTool.Mosaic?4:0);pd.Line(x0,y0,x0,y0);pd.Line(x0,y0,x1,y1);pd.End();
+        int full=0,soft=0,chg=0;for(int i=0;i<1600;i++){int a=pd.Px[i*4+3];if(a==255)full++;else if(a!=0)soft++;bool df=false;for(int q=0;q<4;q++)if(pd.Px[i*4+q]!=px[i*4+q])df=true;if(df)chg++;}return new[]{full,soft,chg};};
+      bool okc=true;
+      foreach(float ox in new[]{0.01f,0.3f,0.5f,0.99f})foreach(float oy in new[]{0.02f,0.5f,0.97f}){var e1=dab(PaintTool.Eraser,1,10+ox,12+oy,10+ox,12+oy);if(e1[0]!=1599||e1[1]!=0)okc=false;var p1=dab(PaintTool.Pen,1,10+ox,12+oy,10+ox,12+oy);if(p1[0]!=1||p1[1]!=0)okc=false;}
+      int n2=dab(PaintTool.Pen,2,10.2f,10.3f,10.2f,10.3f)[0],n3=dab(PaintTool.Pen,3,10.2f,10.3f,10.2f,10.3f)[0];
+      foreach(float sz in new[]{2f,3f,5f,12f,17f}){var a0=dab(PaintTool.Pen,sz,20.1f,20.2f,20.1f,20.2f);var a1=dab(PaintTool.Pen,sz,20.9f,20.9f,20.9f,20.9f);if(a0[1]!=0||a1[1]!=0||a0[0]!=a1[0]||Math.Abs(a0[0]-Math.PI*sz*sz/4)>sz*1.3)okc=false;var ln=dab(PaintTool.Eraser,sz,5.3f,6.1f,33.7f,25.2f);if(ln[1]!=0)okc=false;}
+      var d1=dab(PaintTool.Pen,1,3.5f,4.5f,30.5f,15.5f);if(d1[0]!=28||d1[1]!=0)okc=false;
+      foreach(var tz in new[]{PaintTool.Blur,PaintTool.Mosaic})if(dab(tz,1,20.4f,20.4f,20.4f,20.4f)[2]!=1)okc=false;
+      Console.WriteLine("crisp brush "+okc+" 굵기2="+n2+" 굵기3="+n3);if(!okc||n2!=4||n3!=9)fail++;
+    }
+    { // 폰트 굵기·다른 언어 이름
+      Func<string,int,string[],FontFiles.Face> fc=(nm,wt,al)=>{var q=new FontFiles.Face{Family=nm,Weight=wt,Path=nm+wt};q.Names.Add(nm);q.Names.AddRange(al);return q;};
+      var fl=new List<FontFiles.Face>{fc("맑은 고딕",400,new[]{"Malgun Gothic"}),fc("맑은 고딕",700,new[]{"Malgun Gothic"}),fc("P",400,new string[0]),fc("P",500,new string[0]),fc("P",700,new string[0]),fc("P",900,new[]{"P Black"}),fc("Arial",400,new string[0]),fc("Arial",700,new string[0])};bool ab;
+      Func<string,int,bool,int> bt=(nm,wt,kn)=>{var q=FontFiles.Better(fl,nm,wt,kn,out ab);return q==null?0:q.Weight;};
+      bool okf=bt("맑은 고딕",700,false)==700&&bt("P",500,true)==500&&bt("P",900,true)==900&&bt("P",400,true)==0&&bt("P",700,true)==0&&bt("Arial",500,true)==0&&bt("Arial",800,true)==0&&bt("없음",400,false)==0;
+      FontFiles.Better(fl,"P Black",700,true,out ab);okf&=ab;FontFiles.Better(fl,"Arial",700,true,out ab);okf&=!ab;
+      Console.WriteLine("font pick "+okf);if(!okf)fail++;
+    }
+    { // 캠이 끊기면 다시 켜기 전에 한 번만 이어 봐요
+      var cw2=new CamWatch();cw2.Started();int pk=0,rs=0;for(int i=0;i<60;i++){cw2.Step(1/60f,true);if(cw2.Poke())pk++;}for(int i=0;i<150;i++){if(cw2.Step(1/60f,false))rs++;if(cw2.Poke())pk++;}
+      bool okw=pk==1&&rs==0;cw2.Step(1/60f,true);for(int i=0;i<50;i++){cw2.Step(1/60f,false);if(cw2.Poke())pk++;}okw&=pk==2;Console.WriteLine("cam poke "+okw);if(!okw)fail++;
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

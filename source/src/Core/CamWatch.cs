@@ -12,14 +12,23 @@ namespace DMNoteKeyViewer.Core
         static readonly float[] Waits = { 3, 10, 30, 60, 60, 60 };
         const float Warm = 10, Healthy = 60;
 
-        float stale, good;
+        float stale, good; bool poked;
+        /// <summary>영상이 안 온 시간 (초). 게임이 통째로 멈춘 시간은 빼고.</summary>
+        public float Stale { get { return stale; } }
         /// <summary>요즘 다시 켠 횟수. 1분 동안 잘 나오면 0으로.</summary>
         public int Tries { get; private set; }
         /// <summary>켠 뒤로 영상이 한 번이라도 왔는지.</summary>
         public bool Fed { get; private set; }
 
         /// <summary>캠을 막 켰을 때.</summary>
-        public void Started() { stale = good = 0; Fed = false; }
+        public void Started() { stale = good = 0; Fed = poked = false; }
+
+        /// <summary>잘 나오던 영상이 막 끊겼을 때 한 번만 true: 통째로 다시 켜기 전에 재생만 이어 봐요 (게임 화면이 바뀔 때).</summary>
+        public bool Poke()
+        {
+            if (!Fed || poked || stale < 0.7f) return false;
+            return poked = true;
+        }
 
         /// <summary>매 프레임. 지금 다시 켜야 하면 true.</summary>
         public bool Step(float dt, bool updated)
@@ -27,7 +36,7 @@ namespace DMNoteKeyViewer.Core
             dt = Math.Max(0, Math.Min(dt, 0.1f)); // 곡을 불러오며 게임이 멈춘 시간은 캠이 멈춘 걸로 안 쳐요
             if (updated)
             {
-                stale = 0; Fed = true; good += dt;
+                stale = 0; Fed = true; poked = false; good += dt;
                 if (good > Healthy) Tries = 0;
                 return false;
             }

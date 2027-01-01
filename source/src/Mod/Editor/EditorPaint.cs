@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Collections.Generic;
+using System.IO;
 using DMNoteKeyViewer.Core;
 using UnityEngine;
 
@@ -372,6 +373,42 @@ namespace DMNoteKeyViewer
             Toast("이미지를 고쳤어요 (Ctrl+Z로 되돌리기)");
         }
 
+        /// <summary>지금 그림을 PNG 파일로 내보내요. 편집은 그대로 이어져요.</summary>
+        void PickPngPath()
+        {
+            if (paint.Busy || nukJob != null) return;
+            var p = paint;
+            FilePicker.SaveFor(Main.PresetDir, "PNG (*.png)\0*.png\0\0", Loc.T("PNG로 저장"), "image.png", "png", path => { if (paint == p && anim == null) SavePng(path); });
+        }
+
+        void SavePng(string path)
+        {
+            paint.End(); paint.Settle();
+            var flat = paint.Merged(); int[] to; int x0, y0, x1, y1;
+            if (!flat.Bounds(out x0, out y0, out x1, out y1)) { Toast("빈 그림이에요. 먼저 그려 주세요"); return; }
+            if (paintKey >= 0) to = new[] { 0, 0, paint.W, paint.H };
+            else
+            {
+                to = new[] { x0, y0, x1, y1 };
+                if (paintEl != null) SpriteFit.Region(paintEl, PaintTarget(), (int[])paintRegion.Clone(), to); // [적용]했을 때와 같은 크기
+            }
+            try
+            {
+                var d = flat.Encode(to[0], to[1], to[2], to[3]);
+                File.WriteAllBytes(path, d);
+                Toast(Loc.F("PNG로 저장했어요: {0} ({1})", Path.GetFileName(path), SizeText(d.Length)));
+            }
+            catch (Exception ex) { Main.Log("그림판: PNG를 저장하지 못했어요: " + ex.Message); Toast(Loc.F("저장하지 못했어요: {0}", ex.Message)); }
+        }
+
+        static string SizeText(int n) { return n >= 1000000 ? (n / 1000000f).ToString("0.0") + "MB" : Math.Max(1, n / 1000) + "KB"; }
+
+        Dictionary<string, object> PaintTarget()
+        {
+            var poses = Poses(paintEl, false);
+            return paintPose >= 0 && poses != null && paintPose < poses.Count ? poses[paintPose] as Dictionary<string, object> : null;
+        }
+
         // ── 화면 ──
         Rect PView { get { return Ui.R(78, 46, WW - 78 - 212 - LayW, WH - 46 - 30 - AnimH); } }
         Vector2 PToImg(Vector2 m) { var v = PView; return new Vector2((m.x - v.center.x) / pz + pvx, (m.y - v.center.y) / pz + pvy); }
@@ -414,13 +451,18 @@ namespace DMNoteKeyViewer
             Ui.Fill(Ui.R(78, WH - 30 - AnimH, WW - 290 - LayW, 29 + AnimH), Ui.PanelBg);
 
             // 위: 제목·되돌리기·저장
-            Ui.Text(Ui.R(16, 0, 260, 46), paintHost != null ? "키에 붙일 그림" : paintEl == null ? "그림 그리기" : paintKey == 1 ? "눌린 모습 그리기" : paintKey == 0 ? "키 그림 그리기" : "이미지 그리기·자르기", 14, Ui.Value, TextAnchor.MiddleLeft, true);
-            float bx = paintEl == null && paintHost == null || anim != null ? 104 : 0; // 새 그림이면 [키로 만들기]도, 움직이는 이미지면 [GIF로 저장]도
+            float titleW = Mathf.Min(260, WW - 390 - (anim == null && paintEl == null && paintHost == null ? 208 : 104) - 26); // 창이 좁으면 단추에 안 겹치게
+            if (titleW > 40) Ui.TextShrink(Ui.R(16, 0, titleW, 46), paintHost != null ? "키에 붙일 그림" : paintEl == null ? "그림 그리기" : paintKey == 1 ? "눌린 모습 그리기" : paintKey == 0 ? "키 그림 그리기" : "이미지 그리기·자르기", 14, 9, Ui.Value, TextAnchor.MiddleLeft, true);
+            bool mk = anim == null && paintEl == null && paintHost == null; float bx = mk ? 208 : 104; // 늘 [PNG로 저장](움직이는 이미지면 [GIF로 저장]), 새 그림이면 [키로 만들기]도
             if (PBtn(WW - 390 - bx, 9, 64, 28, "되돌리기", false, anim != null ? anim.CanUndo : paint.CanUndo)) PaintUndo();
             if (PBtn(WW - 320 - bx, 9, 74, 28, "다시 실행", false, anim != null ? anim.CanRedo : paint.CanRedo)) PaintRedo();
             if (PBtn(WW - 204 - bx, 9, 64, 28, "취소", false, true)) { AskClosePaint(); if (paint == null) return; }
             if (anim != null) { if (PBtn(WW - 236, 9, 98, 28, "GIF로 저장", false, !FilePicker.IsOpen)) PickGifPath(); }
-            else if (bx > 0 && PBtn(WW - 236, 9, 98, 28, "키로 만들기", true, true)) { SavePaint(true); if (paint == null) return; }
+            else
+            {
+                if (PBtn(WW - 132 - bx, 9, 98, 28, "PNG로 저장", false, !FilePicker.IsOpen)) PickPngPath();
+                if (mk && PBtn(WW - 236, 9, 98, 28, "키로 만들기", true, true)) { SavePaint(true); if (paint == null) return; }
+            }
             if (PBtn(WW - 132, 9, 120, 28, paintHost != null ? "키에 붙이기" : paintEl == null ? "이미지로 만들기" : "적용", true, true)) { SavePaint(); if (paint == null) return; }
 
             // 왼쪽: 도구
@@ -1168,10 +1210,23 @@ namespace DMNoteKeyViewer
             if (brush)
             {
                 float rad = Mathf.Max(1.5f, BrushSize * pz / 2f);
-                var c = e.mousePosition;
+                var c = e.mousePosition; bool one = false;
+                if (IsBrush(ptool) && PaintDoc.IsCrisp(BrushHard) && pz >= 2)
+                {
+                    // 또렷함 100%: 실제로 칠해질 픽셀에 맞춰 보여줘요
+                    int wide = PaintDoc.Wide(BrushSize); var q = PToImg(c);
+                    c = PToScr(PaintDoc.Snap(q.x, wide), PaintDoc.Snap(q.y, wide)); one = wide == 1;
+                }
                 for (int pass = 0; pass < 2; pass++)
                 {
                     GL.Color(pass == 0 ? new Color(0, 0, 0, 0.7f) : new Color(1, 1, 1, 0.9f));
+                    if (one)
+                    {
+                        float h = pz / 2f + (pass == 0 ? 1 : 0);
+                        Vector2 a = c + new Vector2(-h, -h), b = c + new Vector2(h, -h), d = c + new Vector2(h, h), f = c + new Vector2(-h, h);
+                        PLine(view, a, b); PLine(view, b, d); PLine(view, d, f); PLine(view, f, a);
+                        continue;
+                    }
                     float r = rad + (pass == 0 ? 1 : 0);
                     for (int i = 0; i < 48; i++)
                     {

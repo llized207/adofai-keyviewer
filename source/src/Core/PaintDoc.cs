@@ -97,6 +97,7 @@ namespace DMNoteKeyViewer.Core
         // ── 붓 ── 한 획 안에서는 겹쳐 칠해도 진해지지 않게, 획 시작 때 그림 + 획 덮임으로 매번 다시 계산해요
         byte[] before, mask;
         int sx0, sy0, sx1, sy1; // 이 획이 닿은 영역
+        bool crisp; int wide; // 또렷함 100%: 가장자리를 섞지 않고 픽셀을 통째로 (wide = 굵기, 이미지 px)
         int cell; // 픽셀 찍기: 한 칸의 크기 (0이면 둥근 붓)
         PaintTool tool; float radius, hard, opacity, cr, cg, cb;
         ScratchInk ink; // 스크래치 붓: 자리마다 다른 색
@@ -108,6 +109,8 @@ namespace DMNoteKeyViewer.Core
             if (InStroke) End();
             ink = t == PaintTool.Pen ? scratch : null;
             cell = t == PaintTool.Pen || t == PaintTool.Eraser ? Math.Max(0, (int)power) : 0;
+            crisp = IsCrisp(hardness); wide = Wide(size);
+            if (crisp && cell == 0 && wide == 1) cell = 1; // 굵기 1: 커서가 있는 픽셀 하나만
             tool = t; radius = Math.Max(0.5f, size / 2f); hard = Math.Max(0, Math.Min(1, hardness));
             opacity = Math.Max(0, Math.Min(1, op)); cr = color.R * 255f; cg = color.G * 255f; cb = color.B * 255f;
             if (before == null) { before = new byte[Px.Length]; mask = new byte[W * H]; Buffer.BlockCopy(Px, 0, before, 0, Px.Length); }
@@ -120,7 +123,8 @@ namespace DMNoteKeyViewer.Core
         public unsafe void Line(float x0, float y0, float x1, float y1)
         {
             if (!InStroke) return;
-            if (cell > 0) { Cells(x0, y0, x1, y1); return; }
+            if (cell > 0) { if (tool == PaintTool.Blur || tool == PaintTool.Mosaic) NeedCells(x0, y0, x1, y1); Cells(x0, y0, x1, y1); return; }
+            if (crisp) { x0 = Snap(x0); y0 = Snap(y0); x1 = Snap(x1); y1 = Snap(y1); }
             float ext = radius + 1;
             int bx0 = Math.Max(0, (int)Math.Floor(Math.Min(x0, x1) - ext)), by0 = Math.Max(0, (int)Math.Floor(Math.Min(y0, y1) - ext));
             int bx1 = Math.Min(W, (int)Math.Ceiling(Math.Max(x0, x1) + ext)), by1 = Math.Min(H, (int)Math.Ceiling(Math.Max(y0, y1) + ext));
@@ -131,6 +135,7 @@ namespace DMNoteKeyViewer.Core
             float inner = radius + 0.5f - edge, outer = radius + 0.5f, outer2 = outer * outer;
             float solid2 = inner > 0 ? inner * inner : -1;
             bool curve = edge > 1.01f;
+            if (crisp) { edge = 1; inner = outer = wide / 2f; outer2 = solid2 = outer * outer + 0.01f; } // 안쪽은 전부, 밖은 전혀
             var toward = tool == PaintTool.Blur || tool == PaintTool.Mosaic ? soft : orig;
             Work.Rows(by1 - by0, (bx1 - bx0) * 2, (r0, r1) => {
             fixed (byte* mp = mask, pxp = Px, bfp = before, top = toward)
@@ -151,7 +156,7 @@ namespace DMNoteKeyViewer.Core
                     float t = len2 > 0 ? (px * vx + py * vy) / len2 : 0;
                     if (t < 0) t = 0; else if (t > 1) t = 1;
                     float dx = px - vx * t, dy = py - vy * t, d2 = dx * dx + dy * dy;
-                    if (d2 >= outer2) continue;
+                    if (d2 > outer2) continue;
                     float c;
                     if (d2 <= solid2) c = 1;
                     else
@@ -170,6 +175,19 @@ namespace DMNoteKeyViewer.Core
             if (bx0 < sx0) sx0 = bx0; if (by0 < sy0) sy0 = by0;
             if (bx1 > sx1) sx1 = bx1; if (by1 > sy1) sy1 = by1;
             Mark(bx0, by0, bx1, by1);
+        }
+
+        /// <summary>붓의 가운데를 픽셀에 맞춰요: 굵기가 홀수면 픽셀 가운데, 짝수면 픽셀 사이 (같은 굵기는 늘 같은 모양).</summary>
+        float Snap(float v) { return Snap(v, wide); }
+        public static float Snap(float v, int wide) { return (wide & 1) == 1 ? (float)Math.Floor(v) + 0.5f : (float)Math.Floor(v + 0.5f); }
+
+        public static bool IsCrisp(float hard) { return hard >= 0.995f; }
+        public static int Wide(float size) { return Math.Max(1, (int)Math.Round(size)); }
+
+        void NeedCells(float x0, float y0, float x1, float y1)
+        {
+            int a = Math.Max(0, (int)Math.Floor(Math.Min(x0, x1))), b = Math.Max(0, (int)Math.Floor(Math.Min(y0, y1))), c = Math.Min(W, (int)Math.Floor(Math.Max(x0, x1)) + 1), d = Math.Min(H, (int)Math.Floor(Math.Max(y0, y1)) + 1);
+            if (c > a && d > b) NeedSoft(a, b, c, d);
         }
 
         /// <summary>칸에 맞춰 네모로 찍어요. 빨리 끌어도 안 끊기게 지나간 칸을 이어요. 칸은 캔버스 왼쪽 위 기준.</summary>

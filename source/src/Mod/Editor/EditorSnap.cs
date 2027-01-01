@@ -59,10 +59,24 @@ namespace DMNoteKeyViewer
                 }
             }
             BuildGapPairs();
-            Rect stage; if (Stage(out stage)) snapTargets.Add(new SBox { X = stage.x, Y = stage.y, W = stage.width, H = stage.height }); // 게임 화면 가장자리·가운데에도 붙어요
+            Rect stage; stageOn = Stage(out stage);
+            if (stageOn) { stageBox = new SBox { X = stage.x, Y = stage.y, W = stage.width, H = stage.height }; snapTargets.Add(stageBox); } // 게임 화면 가장자리·가운데에도 붙어요
         }
 
         void ClearSnap() { guides.Clear(); sizeMatches.Clear(); sizeBadge = null; gaps.Clear(); }
+
+        // 게임 화면(검은 네모) 끝: 주변에 요소가 많아도 그쪽에 먼저 뺏기지 않게 따로, 조금 더 멀리서부터 붙어요
+        bool stageOn; SBox stageBox;
+        const float EdgePx = 10f;
+
+        /// <summary>a, b(움직이는 변들)가 화면 끝 lo, hi에 가까우면 그만큼. 딴 데 붙을 게 없으면 EdgePx까지.</summary>
+        void ToEdge(float a, float b, float lo, float hi, ref float best)
+        {
+            if (!stageOn || !settings.AlignGuide) return;
+            float d = float.MaxValue, far = EdgePx * K / Z;
+            Near(lo - a, far, ref d); Near(hi - b, far, ref d);
+            if (d != float.MaxValue && (Mathf.Abs(d) <= SnapThr || best == float.MaxValue)) best = d;
+        }
 
         float SnapThr { get { return SnapPx * K / Z; } }
 
@@ -153,6 +167,7 @@ namespace DMNoteKeyViewer
                 foreach (var g in vGapVals)
                     for (int n = 0; n < near.Count; n++) { var t = near[n]; Near((t.B + g) - box.Y, thr, ref by); Near((t.Y - g) - box.B, thr, ref by); }
             }
+            ToEdge(box.X, box.R, stageBox.X, stageBox.R, ref bx); ToEdge(box.Y, box.B, stageBox.Y, stageBox.B, ref by);
             if (bx != float.MaxValue) raw.x += bx;
             else raw.x = GridV(start.X + raw.x) - start.X;
             if (by != float.MaxValue) raw.y += by;
@@ -251,6 +266,7 @@ namespace DMNoteKeyViewer
                     float ds = tg.W - w; // 같은 너비
                     if (settings.SizeGuide && Mathf.Abs(ds) < Mathf.Abs(best) && Mathf.Abs(ds) <= SizeThr) { best = mL ? -ds : ds; }
                 }
+                ToEdge(edge, edge, stageBox.X, stageBox.R, ref best);
                 if (best == float.MaxValue) best = GridV(edge) - edge;
                 if (best != float.MaxValue) { if (mL) l += best; else r += best; }
             }
@@ -265,6 +281,7 @@ namespace DMNoteKeyViewer
                     float ds = tg.H - h;
                     if (settings.SizeGuide && Mathf.Abs(ds) < Mathf.Abs(best) && Mathf.Abs(ds) <= SizeThr) { best = mT ? -ds : ds; }
                 }
+                ToEdge(edge, edge, stageBox.Y, stageBox.B, ref best);
                 if (best == float.MaxValue) best = GridV(edge) - edge;
                 if (best != float.MaxValue) { if (mT) t += best; else b += best; }
             }
