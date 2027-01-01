@@ -259,6 +259,19 @@ namespace DMNoteKeyViewer.Core
             return false;
         }
 
+        /// <summary>긋는 중인 획을 처음으로 되돌려요 (획은 계속돼요). 일자로 그릴 때 끝점이 움직일 때마다 다시 그리려고.</summary>
+        public void Rewind()
+        {
+            if (!InStroke || sx1 <= sx0 || sy1 <= sy0) return;
+            for (int y = sy0; y < sy1; y++)
+            {
+                Array.Clear(mask, y * W + sx0, sx1 - sx0);
+                Buffer.BlockCopy(before, (y * W + sx0) * 4, Px, (y * W + sx0) * 4, (sx1 - sx0) * 4);
+            }
+            Mark(sx0, sy0, sx1, sy1);
+            sx0 = W; sy0 = H; sx1 = sy1 = 0;
+        }
+
         public unsafe void End()
         {
             if (!InStroke) return;

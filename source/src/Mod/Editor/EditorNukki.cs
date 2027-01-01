@@ -82,6 +82,7 @@ namespace DMNoteKeyViewer
             bool live = NukLive;
             if (NukPen)
             {
+                LineRow(x, ref y, w);
                 PSlide(e, "ns", "굵기", x, ref y, w, ref nukSize, 1, MaxBrush, true, "px");
                 PSlide(e, "np", "넓히는 정도", x, ref y, w, ref nukSpread, 0, 1, false, "%");
                 Ui.Text(Ui.R(x, y, w, 16), "0%면 칠한 곳만 바뀌어요", 10.5f, Ui.Dim, TextAnchor.UpperLeft);
@@ -298,7 +299,7 @@ namespace DMNoteKeyViewer
             for (int i = 0; i + 1 < nukPts.Count; i += 2)
             {
                 var p = PToScr(nukPts[i], nukPts[i + 1]);
-                int steps = i == 0 ? 1 : Mathf.Clamp(Mathf.CeilToInt((p - last).magnitude / gap), 1, 200);
+                int steps = i == 0 ? 1 : Mathf.Clamp(Mathf.CeilToInt((p - last).magnitude / gap), 1, 2000);
                 for (int k = 1; k <= steps; k++)
                 {
                     var c = i == 0 ? p : Vector2.Lerp(last, p, k / (float)steps);

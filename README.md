@@ -79,6 +79,7 @@ Ctrl+F10 → [프리셋] → [편집 열기]로 DM Note의 편집 화면을 참�
 
 ### 그림판·3D 보기
 - 그림판: 펜, 스크래치 붓, 페인트, 픽셀 찍기, 지우개, 도형, 텍스트, 흐림, 모자이크, 누끼 따기, 자르기, 부분 선택(옮기기·크기·다른 레이어로), 이미지 불러오기, 레이어, 배경 색·이미지, PNG 파일로 저장. 붓의 또렷함이 100%면 가장자리가 흐려지지 않고 픽셀 단위로 칠해져요
+- 일자로 그리기: 모든 붓에서 켤 수 있어요. Shift를 누르면 가로·세로·대각선에 딱 맞아요
 - GIF 장면 편집: 모든 장면을 보면서 하나씩, 또는 한꺼번에 고치고 다시 움직이는 이미지로 쓰거나 GIF 파일로 저장 (재생, 복제, 삭제, 순서, 보이는 시간)
 - 이미 있는 이미지 밖으로 더 그리면 적용할 때 상자도 같이 커지기 (돌려 놓은 이미지도)
 - 그린 그림은 이미지로 넣거나 키로 만들거나, 키에 붙일 수 있어요
@@ -209,6 +210,7 @@ You can also open it with Ctrl+F10 → [Preset] → [Open editor]. It runs insid
 
 ### Paint editor and 3D view
 - Paint editor: pen, scratch brush, fill, pixel drawing, eraser, shapes, text, blur, mosaic, background removal, cutting, partial selection (move, resize, send to another layer), importing images, layers, backdrop color or image
+- Straight line: available for every brush. Hold Shift to snap to horizontal, vertical or diagonal
 - Painting: save the picture as a PNG file, and brushes at 100% hardness paint whole pixels with no soft edge
 - GIF frame editing: see every frame, edit them one by one or all at once, then use the result as an animated image again or save it as a GIF file (play, duplicate, delete, reorder, change duration)
 - A drawing can be added as an image, turned into a key, or attached to a key

@@ -1134,6 +1134,8 @@ namespace DMNoteKeyViewer.Core
             new[] { "눌리는 시간", "Fade-in time", "按下时间", "押す時間" },
             new[] { "떼는 시간", "Fade-out time", "松开时间", "離す時間" },
             new[] { "잔상", "Afterglow", "残影", "残像" },
+            new[] { "일자로 그리기", "Straight line", "画直线", "直線で描く" },
+            new[] { "Shift+끌기: 가로·세로·대각선", "Shift+drag: horizontal, vertical, diagonal", "Shift+拖动：水平、垂直、对角线", "Shift+ドラッグ：水平・垂直・斜め" },
         };
     }
 }

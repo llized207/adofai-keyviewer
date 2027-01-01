@@ -17,6 +17,7 @@ namespace DMNoteKeyViewer
 
         void ScratchPanel(Event e, float x, float y, float w)
         {
+            LineRow(x, ref y, w);
             var names = new[] { "무지개", "파스텔", "알록달록" };
             for (int i = 0; i < 3; i++) if (PBtn(x + i * 64, y, 60, 26, names[i], scrStyle == i, true)) scrStyle = i;
             y += 34;

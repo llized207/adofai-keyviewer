@@ -271,6 +271,21 @@ namespace DMNoteKeyViewer.Core
         bool inked;
         List<float> path;
         /// <summary>방금 그은 획을 다른 그림에 똑같이 (움직이는 이미지의 다른 장면에).</summary>
+        /// <summary>긋던 획을 지우고 처음부터 이 선 하나로 (일자로 그리기). last: 마우스를 뗐을 때.</summary>
+        public void Only(float x0, float y0, float x1, float y1, bool last)
+        {
+            if (stroke == null) return;
+            foreach (var l in stroke) l.Doc.Rewind();
+            path.Clear(); inked = false;
+            if (last && waiting != null)
+            {
+                // 지나가기만 하고 결국 안 닿은 레이어는 빼요
+                foreach (var l in stroke) { l.Doc.End(); waiting.Add(l); }
+                stroke.Clear();
+            }
+            Line(x0, y0, x1, y1);
+        }
+
         public Action<PaintStack> LastStrokeAgain { get; private set; }
 
         public void End()

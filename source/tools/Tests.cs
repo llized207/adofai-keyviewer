@@ -1132,6 +1132,20 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
         }
         if(!fok||!fmid){ fail++; Console.WriteLine("실패 페이드 깜빡임 "+fx); }
     }
+    // ── 일자로 그리기 ──
+    {
+        Action<string,bool> Cl=(nl,bl)=>{ if(!bl){ fail++; Console.WriteLine("실패 일자: "+nl); } };
+        float lx=90,ly=12; StraightLine.Snap(10,10,ref lx,ref ly); Cl("가로",lx==90&&ly==10); lx=12;ly=-50; StraightLine.Snap(10,10,ref lx,ref ly); Cl("세로",lx==10&&ly==-50); lx=50;ly=-20; StraightLine.Snap(10,10,ref lx,ref ly); Cl("대각선",lx==45&&ly==-25);
+        var bg=new byte[120*80*4]; var rl=new Random(5); rl.NextBytes(bg); var bg2=new byte[bg.Length]; rl.NextBytes(bg2);
+        foreach (PaintTool tl in Enum.GetValues(typeof(PaintTool)))
+            foreach (var hl in new[]{0.3f,1f})
+            {
+                // 끝점을 이리저리 움직이다 놓아도 처음부터 그 선 하나만 그은 것과 같아요
+                Func<bool,PaintDoc> Gl=wander=>{ var sk=new PaintStack(120,80); sk.Layers.Add(new PaintLayer{Doc=new PaintDoc(120,80,(byte[])bg.Clone(),(byte[])bg2.Clone()),Visible=true,Opacity=1}); sk.Begin(tl,9,hl,0.7f,new RGBA(1,0,0,1),tl==PaintTool.Blur||tl==PaintTool.Mosaic?6:0); sk.Line(20,20,20,20); if(wander){ sk.Only(20,20,110,70,false); sk.Only(20,20,5,75,false); } sk.Only(20,20,90,33,true); sk.End(); return sk.Cur.Doc; };
+                var da=Gl(true); var db=Gl(false); bool same=true; for(int i=0;i<da.Px.Length;i++) if(da.Px[i]!=db.Px[i]) same=false; Cl(tl+" "+hl,same);
+                da.Undo(); bool back=true; for(int i=0;i<bg.Length;i++) if(da.Px[i]!=bg[i]) back=false; Cl("되돌리기 "+tl,back);
+            }
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }
