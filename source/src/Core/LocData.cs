@@ -1136,6 +1136,9 @@ namespace DMNoteKeyViewer.Core
             new[] { "잔상", "Afterglow", "残影", "残像" },
             new[] { "일자로 그리기", "Straight line", "画直线", "直線で描く" },
             new[] { "Shift+끌기: 가로·세로·대각선", "Shift+drag: horizontal, vertical, diagonal", "Shift+拖动：水平、垂直、对角线", "Shift+ドラッグ：水平・垂直・斜め" },
+            new[] { "키 바탕", "Key face", "按键底图", "キーの面" },
+            new[] { "키 그림을 바꿨어요. 눌렀을 때 모습에도 같이 넣었어요 (Ctrl+Z로 되돌리기)", "Key image changed, including the pressed look (Ctrl+Z to undo)", "已更改按键图案，按下外观也一并更改（Ctrl+Z 撤销）", "キーの絵を変えました。押した時の絵にも入れました（Ctrl+Z で元に戻す）" },
+            new[] { "글꼴을 준비하는 중이에요. 잠깐 뒤에 다시 눌러 주세요", "Preparing the font. Try again in a moment", "正在准备字体，请稍后再试", "フォントを準備中です。少し待ってからもう一度押してください" },
         };
     }
 }

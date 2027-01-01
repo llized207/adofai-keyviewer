@@ -113,6 +113,8 @@ namespace DMNoteKeyViewer
             public Action Extra;
             public Action Click;
             public SubPop SubTarget;
+            public bool Multi;                // 텍스트 칸: Shift+Enter로 줄 바꾸기
+            public float More;                // 줄이 늘어서 더 차지하는 높이
             public float Wide;                // 텍스트 칸 너비 (0이면 기본)
             public bool HasRange, OnRelease;  // 슬라이더: 범위를 직접 정했는지 / 놓을 때만 적용할지
             SlideRange range;
@@ -417,12 +419,12 @@ namespace DMNoteKeyViewer
             if (act)
                 text.Rows.Add(new Row
                 {
-                    Kind = RK.TextIn, Id = "acttext", Label = "눌렀을 때 텍스트", GetS = () => J.Str(el, "activeDisplayText", ""),
+                    Kind = RK.TextIn, Id = "acttext", Multi = true, Wide = 100, Label = "눌렀을 때 텍스트", GetS = () => J.Str(el, "activeDisplayText", ""),
                     SetS = v => { if (string.IsNullOrEmpty(v) || v == idleText()) el.Remove("activeDisplayText"); else el["activeDisplayText"] = v; Changed(); },
                     Placeholder = idleText, // 비우면 누르기 전과 같아요
                 });
             else
-                text.Rows.Add(new Row { Kind = RK.TextIn, Id = "text", Label = "텍스트", GetS = () => J.Str(el, "displayText", ""), SetS = v => { el["displayText"] = v; Changed(); }, Placeholder = DefaultKeyText });
+                text.Rows.Add(new Row { Kind = RK.TextIn, Id = "text", Multi = true, Wide = 100, Label = "텍스트", GetS = () => J.Str(el, "displayText", ""), SetS = v => { el["displayText"] = v; Changed(); }, Placeholder = DefaultKeyText });
             text.Rows.Add(FontBtn("폰트", false));
             if (FontLib.Missing(J.Str(el, TextKey(el, "fontFamily")), (int)J.Num(el, TextKey(el, "fontWeight"), 400))) text.Rows.Add(new Row { Kind = RK.Info, Label = "이 컴퓨터에 없는 폰트라 기본 폰트로 보여요" });
             string sizeKey = act ? "activeFontSize" : "fontSize", weightKey = act ? "activeFontWeight" : "fontWeight";
@@ -1001,6 +1003,7 @@ namespace DMNoteKeyViewer
                 e.Use();
             }
             var cards = PanelCards(e, el, finding, tabs[propTab]);
+            foreach (var cd in cards) foreach (var rw in cd.Rows) MoreLines(rw);
             GUI.BeginClip(clip);
             float saveOx = Ui.Ox, saveOy = Ui.Oy;
             Ui.Ox = wx - clip.x;
@@ -1132,9 +1135,9 @@ namespace DMNoteKeyViewer
                 case RK.TextIn:
                     {
                         float bw = row.Wide > 0 ? row.Wide : 54;
-                        var r = Ui.R(right - bw, y + 5, bw, 22);
+                        var r = Ui.R(right - bw, y + 5, bw, 22 + row.More);
                         Ui.Box(r, Ui.Pill, 6);
-                        TextField(row.Id, r, row.GetS(), row.SetS, row.Placeholder != null ? row.Placeholder() : null);
+                        TextField(row.Id, r, row.GetS(), row.SetS, row.Placeholder != null ? row.Placeholder() : null, row.Multi);
                         break;
                     }
                 case RK.KeyMap:
@@ -1294,16 +1297,28 @@ namespace DMNoteKeyViewer
             }
         }
 
-        void TextField(string id, Rect r, string value, Action<string> set, string placeholder = null)
+        bool editMulti; // 지금 적는 칸이 여러 줄을 받는지
+
+        static int Breaks(string s) { int n = 0; if (s != null) foreach (char c in s) if (c == '\n') n++; return n; }
+
+        /// <summary>여러 줄인 텍스트 칸이 더 차지하는 높이.</summary>
+        float MoreLines(Row row) { return row.More = row.Multi ? 15 * Math.Min(6, Breaks(editId == row.Id ? editBuf : row.GetS())) : 0; }
+
+        void TextField(string id, Rect r, string value, Action<string> set, string placeholder = null, bool multi = false)
         {
-            if (editId == id) { DrawEditField(r); return; }
+            if (editId == id) { editMulti = multi; DrawEditField(r, multi); return; }
             bool usePh = string.IsNullOrEmpty(value) && !string.IsNullOrEmpty(placeholder);
             // 비어 있으면 키 기본 이름을 조금 옅게 보여줘요 (지금 화면에 나오는 글자)
-            Ui.TextFit(new Rect(r.x + 6 * K, r.y, r.width - 12 * K, r.height), usePh ? placeholder : value, 12, usePh ? Ui.Dim : Ui.Value, TextAnchor.MiddleCenter);
+            if (multi && !usePh && Breaks(value) > 0)
+            {
+                var ls = value.Split('\n'); int n = Math.Min(7, ls.Length); float h = r.height / n;
+                for (int i = 0; i < n; i++) Ui.TextFit(new Rect(r.x + 6 * K, r.y + h * i, r.width - 12 * K, h), ls[i], 12, Ui.Value, TextAnchor.MiddleCenter);
+            }
+            else Ui.TextFit(new Rect(r.x + 6 * K, r.y, r.width - 12 * K, r.height), usePh ? placeholder : value, 12, usePh ? Ui.Dim : Ui.Value, TextAnchor.MiddleCenter);
             if (Ui.Click(r))
             {
                 CommitEditIfAny();
-                editId = id;
+                editId = id; editMulti = multi;
                 editBuf = usePh ? placeholder : (value ?? "");
                 // 기본 이름을 그대로 두면 저장하지 않아요 (키를 바꾸면 글자도 따라 바뀌게)
                 editCommit = usePh ? (v => { if (v != placeholder) set(v); }) : set;
@@ -1329,7 +1344,7 @@ namespace DMNoteKeyViewer
 
         static GUIStyle editStyle; static int editStyleVer = -1;
 
-        void DrawEditField(Rect r)
+        void DrawEditField(Rect r, bool multi = false)
         {
             if (editStyle != null && editStyleVer != Ui.FontVersion) editStyle = null;
             if (editStyle == null)
@@ -1345,7 +1360,7 @@ namespace DMNoteKeyViewer
             editStyle.fontSize = Mathf.RoundToInt(12 * K);
             editStyle.normal.textColor = editStyle.focused.textColor = Ui.Value;
             GUI.SetNextControlName("dmnk_edit");
-            editBuf = GUI.TextField(r, editBuf ?? "", editStyle);
+            editBuf = multi ? GUI.TextArea(r, editBuf ?? "", editStyle) : GUI.TextField(r, editBuf ?? "", editStyle);
             if (focusPending && Event.current.type == EventType.Repaint) { GUI.FocusControl("dmnk_edit"); focusPending = false; }
         }
 
@@ -1361,8 +1376,20 @@ namespace DMNoteKeyViewer
         void PreEdit(Event e)
         {
             if (editId == null) return;
-            if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)) { CommitEditIfAny(); e.Use(); }
+            if (editMulti && e.type == EventType.KeyDown && e.keyCode == KeyCode.None && (e.character == '\n' || e.character == '\r')) { e.Use(); return; } // 줄바꿈은 아래에서 직접 넣어요
+            if (editMulti && e.type == EventType.KeyDown && e.shift && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)) { BreakLine(); e.Use(); }
+            else if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)) { CommitEditIfAny(); e.Use(); }
             else if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { CancelEdit(); e.Use(); }
+        }
+
+        /// <summary>Shift+Enter: 커서 자리에서 줄을 바꿔요.</summary>
+        void BreakLine()
+        {
+            string s = editBuf ?? ""; var te = GUIUtility.keyboardControl != 0 ? GUIUtility.GetStateObject(typeof(TextEditor), GUIUtility.keyboardControl) as TextEditor : null;
+            int a = s.Length, b = s.Length;
+            if (te != null) { a = Mathf.Clamp(Mathf.Min(te.cursorIndex, te.selectIndex), 0, s.Length); b = Mathf.Clamp(Mathf.Max(te.cursorIndex, te.selectIndex), a, s.Length); }
+            editBuf = s.Substring(0, a) + "\n" + s.Substring(b);
+            if (te != null) { te.text = editBuf; te.cursorIndex = te.selectIndex = a + 1; }
         }
 
         void CommitEditIfAny()

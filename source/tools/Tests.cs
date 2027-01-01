@@ -1146,6 +1146,18 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
                 da.Undo(); bool back=true; for(int i=0;i<bg.Length;i++) if(da.Px[i]!=bg[i]) back=false; Cl("되돌리기 "+tl,back);
             }
     }
+    // ── 키 글자 줄 바꾸기, 키 면을 그림으로 ──
+    {
+        Action<string,bool> Ck2=(nk,bk)=>{ if(!bk){ fail++; Console.WriteLine("실패 키 글자·그림: "+nk); } };
+        var pk=Preset.FromRoot((Dictionary<string,object>)Json.Parse("{\"keys\":{\"4key\":[\"A\"]},\"keyPositions\":{\"4key\":[{\"dx\":195,\"dy\":140,\"displayText\":\"ab\\ncd\",\"width\":60,\"height\":60,\"fontSize\":10,\"noteEffectEnabled\":false,\"counter\":{\"enabled\":false},\"backgroundColor\":\"#102030\",\"fontColor\":\"#ff0000\",\"activeFontColor\":\"#00ff00\",\"inactiveImage\":\"\"}]},\"selectedKeyType\":\"4key\"}"));
+        var sk2=new Scene(pk,"4key",1f,new CvGfx(),new BakeCache()); var ck2=new List<DrawCmd>(); sk2.BuildCommands(0,ck2); var tk=ck2.FindAll(q=>q.Kind==CmdKind.Text);
+        Ck2("두 줄",tk.Count==2&&tk[0].Text=="ab"&&tk[1].Text=="cd"&&Math.Abs(tk[1].Y-tk[0].Y-12)<0.01f&&Math.Abs((tk[0].Y+tk[1].Y+tk[1].H)/2-(tk[0].Y-tk[0].Y)/2-0)>=0);
+        Ck2("가운데",Math.Abs((tk[0].Y+(tk[1].Y+tk[1].H))/2-30)<0.01f);
+        var rk=(Dictionary<string,object>)J.Arr(J.Obj(pk.Root,"keyPositions"),"4key")[0]; var la=new List<DrawCmd>(); var lb=new List<DrawCmd>();
+        var fa2=sk2.LookOf(rk,false,la); var fb2=sk2.LookOf(rk,true,lb); Ck2("키 기준 자리",la[0].X==0&&Math.Abs(la[0].Y-18)<0.01f); Ck2("눌린 글자색",la.Count==2&&lb.Count==2&&Css.ToHex(la[0].Tint)=="#FF0000"&&Css.ToHex(lb[0].Tint)=="#00FF00");
+        var pf=KeyPaint.Face(fa2,60,60,240,240); int mid=(120*240+120)*4; Ck2("바탕 색",pf[mid]==0x10&&pf[mid+1]==0x20&&pf[mid+2]==0x30&&pf[mid+3]==255&&pf[3]<20);
+        var ed=(byte[])pf.Clone(); ed[mid+3]=0; var ca=KeyPaint.Carry(pf,ed,KeyPaint.Face(fb2,60,60,240,240)); Ck2("지운 곳 옮기기",ca[mid+3]==0&&ca[mid+7]>200);
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

@@ -105,6 +105,7 @@ namespace DMNoteKeyViewer
             CloseSub();
             string rf = J.Str(el, ImgRefKey(act)); bool from = act;
             if (string.IsNullOrEmpty(rf) && act) { rf = J.Str(el, ImgRefKey(false)); from = false; }
+            if (string.IsNullOrEmpty(rf) && OpenKeyLook(el, act)) return;
             if (string.IsNullOrEmpty(rf))
             {
                 float bw = Mathf.Clamp(J.Num(el, "width", 60), 8, 1000), bh = Mathf.Clamp(J.Num(el, "height", 60), 8, 1000), k = Mathf.Clamp(400 / Mathf.Max(bw, bh), 1, 4); // 작은 키도 또렷하게
@@ -120,6 +121,96 @@ namespace DMNoteKeyViewer
             else if (!OpenImage(rf, el, -1)) return;
             paintKey = act ? 1 : 0;
             if (act && !from) Toast("기본 모습에서 시작해요. 눌렸을 때 모습으로 고쳐 주세요");
+        }
+
+        // ── 이미지가 없는 키 ── 지금 모습(바탕·글자)을 레이어로 열어요
+        PaintStack lookFor;                 // 키 면에서 시작한 그림판 (다른 걸 열면 저절로 무효)
+        PaintLayer lookBase; byte[] lookPx; float lookK;
+        readonly List<KeyValuePair<PaintLayer, PaintShape>> lookText = new List<KeyValuePair<PaintLayer, PaintShape>>();
+
+        /// <summary>키의 지금 모습: 바탕 레이어 + 글자 레이어 (줄마다 하나).</summary>
+        PaintStack LookStack(Dictionary<string, object> el, bool act, float k)
+        {
+            var sc = ov.CurrentScene; var label = new List<DrawCmd>(); var f = sc != null ? sc.LookOf(el, act, label) : null; if (f == null) return null;
+            float w = Mathf.Max(1, J.Num(el, "width", 60)), h = Mathf.Max(1, J.Num(el, "height", 60)); int pw = Mathf.Max(1, Mathf.RoundToInt(w * k)), ph = Mathf.Max(1, Mathf.RoundToInt(h * k));
+            FontLib.SetupText(); var st = new PaintStack(pw, ph); var px = KeyPaint.Face(f, w, h, pw, ph);
+            st.Load(new PaintLayer { Doc = new PaintDoc(pw, ph, px, (byte[])px.Clone()), Name = Loc.T("키 바탕") });
+            foreach (var c in label) { var s = KeyPaint.Text(c, k); var d = new PaintDoc(pw, ph, null); d.Render(null, s); st.Load(new PaintLayer { Doc = d, Name = Loc.T("텍스트") + " " + st.Layers.Count, Shape = s }); }
+            return st;
+        }
+
+        bool OpenKeyLook(Dictionary<string, object> el, bool act)
+        {
+            float big = Mathf.Max(J.Num(el, "width", 60), J.Num(el, "height", 60)); if (big > 2000) return false;
+            float k = Mathf.Clamp(Mathf.Floor(400 / big), 1, 4); // 작은 키도 또렷하게 (정수배라 픽셀이 딱 맞아요)
+            PaintStack st; try { st = LookStack(el, act, k); } catch (Exception e) { Main.Log("키 모습을 그림으로 못 만들었어요: " + e); return false; }
+            if (st == null) return false;
+            StartPaint(st, el, -1, 1); st.Active = 0; paintKey = act ? 1 : 0; ptool = PT.Pen;
+            lookFor = st; lookBase = st.Layers[0]; lookPx = (byte[])lookBase.Doc.Px.Clone(); lookK = k; lookText.Clear();
+            for (int i = 1; i < st.Layers.Count; i++) lookText.Add(new KeyValuePair<PaintLayer, PaintShape>(st.Layers[i], st.Layers[i].Shape));
+            return true;
+        }
+
+        void SaveKeyLook(Dictionary<string, object> el, bool act)
+        {
+            bool both = !act && string.IsNullOrEmpty(J.Str(el, "activeImage")); PaintStack press = null;
+            if (both) try { press = PressedLook(el); } catch (Exception e) { Main.Log("눌린 모습을 못 만들었어요: " + e); }
+            if (WaitFont(paint) || press != null && WaitFont(press)) { Toast("글꼴을 준비하는 중이에요. 잠깐 뒤에 다시 눌러 주세요"); return; } // 지금 저장하면 글자가 빠진 그림이 돼요
+            var raw = Json.Parse(Json.Write(el)) as Dictionary<string, object>;
+            PutLook(el, act, paint); if (press != null) PutLook(el, true, press);
+            // 그림으로 바뀌어도 그림자는 전처럼
+            if (J.Obj(raw, "shadow") == null && !act) el["shadow"] = ShadowOf(false);
+            if ((act || press != null) && J.Obj(raw, "activeShadow") == null && J.Obj(raw, "shadow") == null) el["activeShadow"] = ShadowOf(true);
+            if (J.Raw(el, "imageFit") == null) el["imageFit"] = "fill";
+            foreach (bool a in new[] { false, true }) if (a ? act || press != null : !act) { el[a ? "activeImageFit" : "idleImageFit"] = "fill"; el.Remove(a ? "activeImageTransform" : "idleImageTransform"); }
+            if (J.Str(el, "imageMode") == "overlay") el["imageMode"] = "replace"; el.Remove("activeImageMode"); if (act || press != null) el.Remove("activeImageHidden");
+            ClosePaint(); Changed(false); activeState = act;
+            Toast(press != null ? "키 그림을 바꿨어요. 눌렀을 때 모습에도 같이 넣었어요 (Ctrl+Z로 되돌리기)" : act ? "눌린 모습을 바꿨어요 (Ctrl+Z로 되돌리기)" : "키 그림을 바꿨어요 (Ctrl+Z로 되돌리기)");
+        }
+
+        float fontWait; PaintStack fontWaitOf;
+        /// <summary>글자 레이어의 글꼴을 아직 받는 중인지 (인터넷이 안 되면 8초 뒤엔 그냥 저장).</summary>
+        bool WaitFont(PaintStack st)
+        {
+            st.RefreshText(); bool any = false; foreach (var l in st.Layers) if (l.Visible && l.Shape != null && l.Shape.IsText && l.Shape.FontPending) any = true;
+            if (!any) return false; if (fontWaitOf != paint) { fontWaitOf = paint; fontWait = Time.unscaledTime; }
+            return Time.unscaledTime - fontWait < 8;
+        }
+
+        static Dictionary<string, object> ShadowOf(bool act) { return new Dictionary<string, object> { { "enabled", true }, { "color", act ? "rgba(0, 0, 0, 0.32)" : "rgba(0, 0, 0, 0.28)" }, { "offsetX", 0.0 }, { "offsetY", act ? 3.0 : 4.0 }, { "blur", act ? 8.0 : 10.0 } }; }
+
+        void PutLook(Dictionary<string, object> el, bool act, PaintStack st)
+        {
+            string rf = ov.AddImage(st.Merged().Encode(0, 0, st.W, st.H), "png", true); var list = WriteLayers(st);
+            el[ImgRefKey(act)] = rf; el[KeyPaint.Mark(act)] = rf;
+            if (list == null) el.Remove(KeyLayers(act));
+            else el[KeyLayers(act)] = new Dictionary<string, object>
+            {
+                { "source", rf }, { "width", (double)st.W }, { "height", (double)st.H }, { "scale", 1.0 }, { "active", (double)st.Active },
+                { "region", new List<object> { 0.0, 0.0, (double)st.W, (double)st.H } }, { "layers", list },
+            };
+        }
+
+        /// <summary>기본 모습에 한 일을 눌린 모습에도: 안 건드린 바탕·글자는 눌린 색으로, 지우고 그리고 넣은 건 그대로.</summary>
+        PaintStack PressedLook(Dictionary<string, object> el)
+        {
+            var on = LookStack(el, true, lookK); if (on == null || on.W != paint.W || on.H != paint.H) return null;
+            var st = new PaintStack(paint.W, paint.H); 
+            foreach (var l in paint.Layers)
+            {
+                var n = new PaintLayer { Doc = l.Doc, Name = l.Name, Visible = l.Visible, Opacity = l.Opacity, Shape = l.Shape };
+                int ti = lookText.FindIndex(q => q.Key == l);
+                if (l == lookBase) n.Doc = new PaintDoc(st.W, st.H, KeyPaint.Carry(lookPx, l.Doc.Px, on.Layers[0].Doc.Px));
+                else if (ti >= 0 && ti + 1 < on.Layers.Count && l.Shape != null && (l.Shape == lookText[ti].Value || l.Shape.SameLook(lookText[ti].Value)))
+                {
+                    // 글자는 그대로거나 자리만 옮겼으면 눌린 색 글자로
+                    var s = on.Layers[ti + 1].Shape; s = s.Box(s.X + l.Shape.X - lookText[ti].Value.X, s.Y + l.Shape.Y - lookText[ti].Value.Y, 0, 0);
+                    n.Doc = new PaintDoc(st.W, st.H, null); n.Doc.Render(null, s); n.Shape = s;
+                }
+                st.Load(n);
+            }
+            if (st.Layers.Count == 0) return null;
+            st.Active = paint.Active; return st;
         }
 
         static PaintStack CropStack(PaintStack s, int[] g)
@@ -143,9 +234,11 @@ namespace DMNoteKeyViewer
             bool alive = false;
             foreach (int k in new[] { 0, 1 }) { var l = ElemList(k); if (l != null && l.Contains(el)) alive = true; }
             if (!alive) { ClosePaint(); Toast("고치던 키가 없어졌어요"); return; }
+            if (lookFor == paint) { SaveKeyLook(el, act); return; }
             bool first = string.IsNullOrEmpty(J.Str(el, "inactiveImage")) && string.IsNullOrEmpty(J.Str(el, "activeImage"));
             string rf = ov.AddImage(paint.Merged().Encode(0, 0, paint.W, paint.H), "png", true);
             var layers = SaveLayers(rf, 0, 0, paint.W, paint.H);
+            if (J.Str(el, KeyPaint.Mark(act)) != null && J.Str(el, KeyPaint.Mark(act)) == J.Str(el, ImgRefKey(act))) el[KeyPaint.Mark(act)] = rf; // 키 면에서 만든 그림을 이어서 고친 것
             el[ImgRefKey(act)] = rf;
             if (layers != null) el[KeyLayers(act)] = layers; else el.Remove(KeyLayers(act));
             if (first && J.Raw(el, "imageFit") == null) { el["imageFit"] = "fill"; el["borderRadius"] = 0.0; }

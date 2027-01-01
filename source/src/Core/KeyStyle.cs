@@ -74,6 +74,7 @@ namespace DMNoteKeyViewer.Core
         public float ImageBrightness = 1f;
         public Paint ImageTint; public float ImageTintMix; // 눌렀을 때 이미지에 입히는 색과 진하기 (검정이면 ImageBrightness로)
 
+        public bool Square; // 그림이 키 상자 전체를 써요 (라운딩으로 그림 모서리를 안 깎아요. 그림자 모양은 라운딩대로)
         // CSS로 꾸몄을 때
         public CssLook Css; public float Opacity = 1, OffX, OffY; public RGBA? Accent; // 더 그릴 것 / 전체 투명도 / 자리 옮기기 / 그래프·노브 강조색
         public float Fade; // CSS transition: 이 상태로 바뀌는 데 걸리는 시간 (초)
@@ -221,6 +222,8 @@ namespace DMNoteKeyViewer.Core
             string mode = J.Str(r, at("imageMode"), "replace");
             f.ImageOverlay = mode == "overlay";
             bool replace = f.Image != null && !f.ImageOverlay;
+            // 키 면을 그대로 그림으로 만든 것: 배경·테두리가 그림 안에 있어요
+            bool painted = replace && (!active || activeImg != null) && J.Str(r, KeyPaint.Mark(active)) == (active ? activeRef : idleRef);
 
             // 눌림 이미지를 따로 안 넣었으면 기본 이미지를 기본 상태와 같은 자리에 (DM Note와 같음. 눌렀을 때 자리만 따로 정한 키는 그 값으로)
             bool own = active && (activeImg != null || J.Bool(r, "activeImageOwn", false));
@@ -288,6 +291,12 @@ namespace DMNoteKeyViewer.Core
 
             f.ShowText = !replace;
             if (k.Css != null) CssFace.Apply(f, k, active);
+            if (painted)
+            {
+                // 바탕·테두리·안쪽 그림자·::before는 그림 안에 있고, 바깥 그림자와 자리·시간은 계속 키가
+                f.Background = null; f.Border = null; f.Pixel = 0; f.Square = true; f.Opacity = 1; f.ShowText = false;
+                if (f.Css != null) { f.Css.Loop = 0; f.Css.Boxes.Clear(); f.Css.Shadows.RemoveAll(q => q.Inset); }
+            }
             return f;
         }
 

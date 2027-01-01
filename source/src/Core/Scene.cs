@@ -119,6 +119,7 @@ namespace DMNoteKeyViewer.Core
         public bool Crisp;       // 그림: 화면 크기와 텍스처 크기가 같으면 화면 픽셀에 딱 맞춰 그려요 (반 픽셀 번짐 없이)
         public float TextScale;   // 카운터 튀는 효과: 글자 크기 대신 그림을 키워요 (0 = 1배)         // 노트: 좌우 끝을 화면 픽셀에 맞춰 그려요 (이웃 레인 사이 틈 없게)
         public int Weight;        // 100~1000
+        public bool Label;        // 키 글자 (카운터 숫자가 아닌 것)
     }
 
     /// <summary>편집 화면용 요소 정보 (좌표는 정리된 원래 px). Kind: 0 키, 1 통계 칸, 2 스프라이트.</summary>
@@ -195,6 +196,7 @@ namespace DMNoteKeyViewer.Core
             public bool Fades { get { return ElemKind == 0 && !IsStat && (FadeIn > 0 || FadeOut > 0); } }
             public float FadeIn, FadeOut, FadeFrom, Mix; public bool FadeDown; public double FadeAt = -10, FadeTap;
             public Baked MidBaked; public object[] MidTex; public Baked PressB; public object PressTex;
+            public string LinesFor; public string[] Lines; // 줄을 바꾼 글자를 나눠 둔 것
             public double CssAt; public bool CssDown; // CSS 애니메이션: 지금 상태(기본·눌림)가 시작한 때
             public object IdleTex, ActiveTex;
             public Anim IdleAnim, ActiveAnim;
@@ -2353,6 +2355,42 @@ namespace DMNoteKeyViewer.Core
             return new[] { text.Length * size * (bold ? 0.62f : 0.58f), size * 1.2f };
         }
 
+        /// <summary>줄을 바꾼 글자의 크기: 가장 긴 줄 × 줄 수.</summary>
+        float[] MeasureLines(KeyVis v, string text, float size, bool bold, string font)
+        {
+            var l = LinesOf(v, text); if (l.Length < 2) return MeasureText(text, size, bold, font);
+            float w = 0, h = 0; foreach (var s in l) { var m = MeasureText(s, size, bold, font); w = Math.Max(w, m[0]); h = Math.Max(h, m[1]); }
+            return new[] { w, h * l.Length };
+        }
+
+        static string[] LinesOf(KeyVis v, string text)
+        {
+            if (!ReferenceEquals(v.LinesFor, text)) { v.LinesFor = text; v.Lines = text.IndexOf('\n') < 0 ? new[] { text } : text.Replace("\r", "").Split('\n'); }
+            return v.Lines;
+        }
+
+        /// <summary>키 글자: 줄을 바꿨으면 한 줄씩 상자 가운데에 쌓아요.</summary>
+        static void AddLines(KeyVis v, DrawCmd c, List<DrawCmd> cmds)
+        {
+            c.Label = true; var l = LinesOf(v, c.Text); if (l.Length < 2) { cmds.Add(c); return; }
+            float lh = c.FontSize * 1.2f, top = c.Y + (c.H - lh * l.Length) / 2;
+            for (int i = 0; i < l.Length; i++) { if (l[i].Trim().Length == 0) continue; var n = c; n.Text = l[i]; n.Y = top + lh * i; n.H = lh; cmds.Add(n); }
+        }
+
+        /// <summary>그림판에서 키를 고칠 때: 이 키가 기본/눌림일 때의 면과 글자 (편집 화면에서만).</summary>
+        public FaceStyle LookOf(Dictionary<string, object> raw, bool active, List<DrawCmd> label)
+        {
+            foreach (var v in keys)
+            {
+                if (!ReferenceEquals(v.Key.Raw, raw) || v.IdleFace == null) continue;
+                bool pv = PressVisible; var pp = PreviewPressed; float mix = v.Mix;
+                PressVisible = false; PreviewPressed = active ? new HashSet<int> { v.Key.Index } : null; v.Mix = active ? 1 : 0;
+                try { var l = new List<DrawCmd>(); var f = active ? v.ActiveFace : v.IdleFace; if (!f.Invisible) AddTextAndCounter(v, f, 0, l); foreach (var q in l) if (q.Label) { var c = q; c.X -= v.Key.X; c.Y -= v.Key.Y; label.Add(c); } return f; } // 키 왼쪽 위가 0,0
+                finally { PressVisible = pv; PreviewPressed = pp; v.Mix = mix; }
+            }
+            return null;
+        }
+
         DrawCmd TextCmd(KeyElement k, float x, float y, float w, float h, string text, float size, bool bold, bool italic, RGBA color, string font, int weight)
         {
             return new DrawCmd
@@ -2418,12 +2456,12 @@ namespace DMNoteKeyViewer.Core
                     tc.TextGrad = inkG;
                     tc.Shadow = ts.Shadow; tc.Line = ts.Line;
                     Fade(ref tc, ts.Opacity);
-                    cmds.Add(tc);
+                    AddLines(v, tc, cmds);
                 }
             }
             else
             {
-                var lm = MeasureText(label, ts.FontSize, lBold, ts.FontFamily);
+                var lm = MeasureLines(v, label, ts.FontSize, lBold, ts.FontFamily);
                 var cm = MeasureText(countText, cs.FontSize, cs.Bold, cs.FontFamily ?? v.Text.FontFamily);
                 bool horizontal = cs.Align == "left" || cs.Align == "right";
                 bool counterFirst = cs.Align == "left" || cs.Align == "top";
@@ -2451,7 +2489,7 @@ namespace DMNoteKeyViewer.Core
                     tc2.TextGrad = inkG;
                     tc2.Shadow = ts.Shadow; tc2.Line = ts.Line;
                     Fade(ref tc2, ts.Opacity);
-                    cmds.Add(tc2);
+                    AddLines(v, tc2, cmds);
                 }
                 {
                     var pc = TextCmd(k, cx, cy, cm[0], cm[1], countText, cs.FontSize, cs.Bold, cs.Italic, fill, cs.FontFamily ?? v.Text.FontFamily, cs.Bold ? 700 : 400);

@@ -108,11 +108,11 @@ namespace DMNoteKeyViewer.Core
                         float sc = Sdf.Blurred(ds, f.Shadow.Blur * 0.5f * scale) * (1f - covOuter);
                         if (sc > 0) cv.Over(px, py, f.Shadow.Gradient != null ? f.Shadow.At(x - f.Shadow.OffsetX, y - f.Shadow.OffsetY, w, h) : PRGBA.From(f.Shadow.Color), sc);
                     }
-                    if (part == 1 || covOuter <= 0 && lines.Length == 0) continue;
+                    if (part == 1 || covOuter <= 0 && lines.Length == 0 && !f.Square) continue;
 
                     float covInner = bw > 0
                         ? Sdf.Cov(Sdf.RoundRect(x, y, bw, bw, iw, ih, ir) * scale)
-                        : covOuter;
+                        : f.Square ? Sdf.Cov(Sdf.RoundRect(x, y, 0, 0, w, h, 0) * scale) : covOuter;
 
                     // 2. 배경 (테두리 안쪽)
                     var face = f.Background != null && covInner > 0 ? f.Background.At(x, y, w, h) : default(PRGBA);
