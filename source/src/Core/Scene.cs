@@ -2478,6 +2478,9 @@ namespace DMNoteKeyViewer.Core
                 bool counterFirst = cs.Align == "left" || cs.Align == "top";
                 bool between = cs.AlignMode == "between";
                 float gap = cs.Gap;
+                // 글자를 그림판에서 고쳐서 그림이 된 키: 글자 쪽 끝을 붙들고, 숫자가 길어지면 글자 반대쪽으로만 늘어나요 (글자를 안 덮게)
+                float grow = 0;
+                if (horizontal && !between && label.Length == 0 && slot.Length > 0) { float one = MeasureText("0", cs.FontSize, cs.Bold, cs.FontFamily ?? v.Text.FontFamily)[0]; grow = cm[0] - one; }
                 float[] first = counterFirst ? cm : lm, second = counterFirst ? lm : cm;
                 float fx, fy, sx, sy;
                 if (horizontal)
@@ -2493,7 +2496,7 @@ namespace DMNoteKeyViewer.Core
                     fx = k.X + (k.W - first[0]) / 2f; sx = k.X + (k.W - second[0]) / 2f;
                 }
                 float lx = counterFirst ? sx : fx, ly = counterFirst ? sy : fy;
-                float cx = counterFirst ? fx : sx, cy = counterFirst ? fy : sy;
+                float cx = (counterFirst ? fx : sx) + (counterFirst ? -grow : grow) / 2, cy = counterFirst ? fy : sy;
                 if (label.Length > 0)
                 {
                     var tc2 = TextCmd(k, lx, ly, lm[0], lm[1], label, ts.FontSize, lBold, ts.Italic, ink, ts.FontFamily, ts.Weight);

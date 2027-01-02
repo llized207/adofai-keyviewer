@@ -276,17 +276,41 @@ namespace DMNoteKeyViewer
                 if (l.Visible && l.Opacity > 0) all.Lay(l.Doc.Px, l.Opacity);
             }
             string cut = ov.AddImage(all.CutPng(), "png", true), over = ov.AddImage(all.OverPng(), "png", true); bool same = work != null && bas.Visible && bas.Opacity >= 1 && st.Layers.Count - 1 - ti.Count == at;
-            var d = new Dictionary<string, object> { { "v", 2.0 }, { "source", J.Str(el, ImgRefKey(act)) }, { "cut", cut }, { "over", over }, { "text", kept || blank }, { "base", (double)at }, { "texts", ti } };
+            var d = new Dictionary<string, object> { { "v", 3.0 }, { "source", J.Str(el, ImgRefKey(act)) }, { "cut", cut }, { "over", over }, { "text", kept || blank }, { "base", (double)at }, { "texts", ti } };
             if (work != null) { d["baseCut"] = same ? cut : ov.AddImage(work.CutPng(), "png", true); d["baseOver"] = same ? over : ov.AddImage(work.OverPng(), "png", true); }
             el[PaintWork.Name(act)] = d; return true;
         }
 
         readonly System.Runtime.CompilerServices.ConditionalWeakTable<Dictionary<string, object>, string> upgraded = new System.Runtime.CompilerServices.ConditionalWeakTable<Dictionary<string, object>, string>();
 
+        /// <summary>맨 위 레이어들이 키 글자 그대로인지 (texts에 담아요). 그러면 글자는 키가 계속 써요.</summary>
+        static bool SameText(PaintStack st, List<DrawCmd> label, float k, List<PaintLayer> texts)
+        {
+            FontLib.SetupText(); int n = label.Count; if (n == 0 || st.Layers.Count <= n) return false;
+            for (int i = 0; i < n; i++)
+            {
+                var l = st.Layers[st.Layers.Count - n + i]; var s = KeyPaint.Text(label[i], k); var t = l.Shape; texts.Add(l);
+                // 그림 크기가 딱 안 떨어지면 배율이 조금 달라서, 눈에 안 띄는 차이는 같은 걸로 봐요
+                if (!l.Visible || l.Opacity < 1 || t == null || !t.IsText || t.Text != s.Text || Math.Abs(t.Size - s.Size) > s.Size * 0.02f + 0.1f || Math.Abs(t.X - s.X) > s.Size * 0.12f + 2 || Math.Abs(t.Y - s.Y) > s.Size * 0.12f + 2
+                    || Math.Abs(t.Fill.R - s.Fill.R) + Math.Abs(t.Fill.G - s.Fill.G) + Math.Abs(t.Fill.B - s.Fill.B) + Math.Abs(t.Fill.T - s.Fill.T) >= 8) return false;
+            }
+            return true;
+        }
+
+        /// <summary>4.29.0~4.29.1에서 나눈 그림: 안 건드린 글자까지 그림으로 굳힌 것을 풀어요.</summary>
+        void FreeText(Dictionary<string, object> el, bool act, List<DrawCmd> label)
+        {
+            var d = J.Obj(el, PaintWork.Name(act)); var pl = J.Obj(el, KeyLayers(act)); if (J.Bool(d, "text", false) || pl == null || J.Str(pl, "source") != J.Str(d, "source") || J.Arr(pl, "layers") == null) return;
+            var st = ReadLayers(J.Arr(pl, "layers"), (int)J.Num(pl, "width", 0), (int)J.Num(pl, "height", 0)); int at = (int)J.Num(d, "base", 0); if (st == null || at >= st.Layers.Count) return;
+            var work = at >= 0 ? ReadWork(J.Str(d, "baseCut"), J.Str(d, "baseOver")) : null; if (at >= 0 && (work == null || work.W != st.W || work.H != st.H)) return;
+            var texts = new List<PaintLayer>(); if (!SameText(st, label, st.W / Mathf.Max(1, J.Num(el, "width", 60)), texts)) return;
+            bool auto = J.Bool(d, "auto", false); PutWork(el, act, st, at >= 0 ? st.Layers[at] : null, work, texts, true, false); if (auto) J.Obj(el, PaintWork.Name(act))["auto"] = true;
+        }
+
         /// <summary>4.25~4.28에서 그린 키: 그림 한 장뿐이라 배경색이 안 먹었어요. 지금 설정으로 그린 바탕과 견줘서 나눠 둬요 (보이는 건 그대로).</summary>
         void UpgradeLook(Dictionary<string, object> el, bool act)
         {
-            string rf = J.Str(el, ImgRefKey(act)), done; if (string.IsNullOrEmpty(rf) || J.Str(el, KeyPaint.Mark(act)) != rf || J.Str(el, "imageMode") == "overlay" || PaintWork.Has(el, act) && J.Num(J.Obj(el, PaintWork.Name(act)), "v", 1) >= 2) return;
+            string rf = J.Str(el, ImgRefKey(act)), done; if (string.IsNullOrEmpty(rf) || J.Str(el, KeyPaint.Mark(act)) != rf || J.Str(el, "imageMode") == "overlay" || PaintWork.Has(el, act) && J.Num(J.Obj(el, PaintWork.Name(act)), "v", 1) >= 3) return;
             string id = (act ? "1" : "0") + rf; if (upgraded.TryGetValue(el, out done) && done.Contains(id)) return;
             var sc = ov.CurrentScene; var label = new List<DrawCmd>(); var f = sc != null ? sc.LookOf(el, act, label, true) : null; if (f == null) return; // 장면이 준비되면 다시
             upgraded.Remove(el); upgraded.Add(el, done + id);
@@ -294,7 +318,8 @@ namespace DMNoteKeyViewer
             {
                 if (PaintWork.Has(el, act))
                 {
-                    var bad = ReadWork(J.Str(J.Obj(el, PaintWork.Name(act)), "cut"), J.Str(J.Obj(el, PaintWork.Name(act)), "over")); if (bad != null && bad.Hazy() < 0.1f) return; // 4.29.0이 배경을 잘못 짐작한 것만 다시
+                    var d0 = J.Obj(el, PaintWork.Name(act)); var bad = J.Num(d0, "v", 1) < 2 ? ReadWork(J.Str(d0, "cut"), J.Str(d0, "over")) : null;
+                    if (bad == null || bad.Hazy() < 0.1f) { FreeText(el, act, label); return; } // 4.29.0이 배경을 잘못 짐작한 것만 다시
                 }
                 var pl = J.Obj(el, KeyLayers(act)); var res = ov.CurrentPreset.ResolveImage(rf); var one = res != null ? Png.Decode(res.Data) : null; if (one == null) return;
                 PaintStack st = pl != null && J.Str(pl, "source") == rf && J.Arr(pl, "layers") != null ? ReadLayers(J.Arr(pl, "layers"), one.W, one.H) : null;
@@ -317,12 +342,7 @@ namespace DMNoteKeyViewer
                     }
                     if (diff > 0.6f) { el.Remove(PaintWork.Name(act)); return; } // 못 찾았으면 섞지 말고 그린 그림 그대로
                 }
-                FontLib.SetupText(); var texts = new List<PaintLayer>(); int n = label.Count; bool kept = n > 0 && st.Layers.Count > n;
-                for (int i = 0; i < n && kept; i++)
-                {
-                    var l = st.Layers[st.Layers.Count - n + i]; var s = KeyPaint.Text(label[i], k); var t = l.Shape; texts.Add(l);
-                    kept = l.Visible && l.Opacity >= 1 && t != null && t.IsText && t.Text == s.Text && Math.Abs(t.Fill.R - s.Fill.R) + Math.Abs(t.Fill.G - s.Fill.G) + Math.Abs(t.Fill.B - s.Fill.B) + Math.Abs(t.Fill.T - s.Fill.T) < 4 && Math.Abs(t.Size - s.Size) < 0.01f && Math.Abs(t.X - s.X) < 1.01f && Math.Abs(t.Y - s.Y) < 1.01f;
-                }
+                var texts = new List<PaintLayer>(); bool kept = SameText(st, label, k, texts);
                 PutWork(el, act, st, st.Layers[0], PaintWork.Split(was, now, one.W, one.H, null), texts, kept, false);
             }
             catch (Exception e) { Main.Log("예전 키 그림을 못 나눴어요: " + e); }

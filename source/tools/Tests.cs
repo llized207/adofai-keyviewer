@@ -1215,6 +1215,12 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
         var ng1=(byte[])fg.Clone(); for(int y=0;y<gh1;y++)for(int x=0;x<gw1;x++) if(x+y>100) for(int q1=0;q1<4;q1++) ng1[(y*gw1+x)*4+q1]=0;
         foreach(var wasg in new[]{fg,KeyPaint.Guess(ng1,fw,gw1,gh1,false)}){ var wg=PaintWork.Split(wasg,ng1,gw1,gh1,null); var red=new byte[fg.Length]; for(int i=0;i<red.Length;i+=4){red[i]=255;red[i+3]=255;} var jg=wg.Join(red); int badg=0; for(int y=0;y<gh1;y++)for(int x=0;x<gw1;x++) if(jg[(y*gw1+x)*4+3]!=(x+y>100?0:255)) badg++; Cg("단색 빨강 "+badg,badg<=12); Cg("안 뿌염",wg.Hazy()<0.01f); }
     }
+    {
+        // 글자가 그림이 된 통계 칸: 숫자가 길어져도 글자 쪽 끝은 제자리
+        foreach(var alq in new[]{"right","left"}){ Func<int,float[]> Pq=cnt=>{ var pq=Preset.FromRoot((Dictionary<string,object>)Json.Parse("{\"statPositions\":{\"t\":[{\"statType\":\"total\",\"width\":160,\"height\":60,\"inactiveImage\":\""+Preset.ImagePrefix+"zz\",\"idlePainted\":\""+Preset.ImagePrefix+"zz\",\"counter\":{\"enabled\":true,\"placement\":\"inside\",\"align\":\""+alq+"\"}}]}}")); pq.Images["zz"]=new EmbeddedResource{Id="zz",Data=new PaintDoc(60,60,null).Encode(0,0,60,60)};
+            var sq9=new Scene(pq,"t",1f,new CvGfx(),new BakeCache()); sq9.PressVisible=true; sq9.Stats.Total=cnt; var lq=new List<DrawCmd>(); sq9.BuildCommands(1,lq); var dq=lq.Last(qz=>qz.Kind==CmdKind.Text); return new[]{dq.X,dq.X+dq.W,dq.Text.Length}; };
+          var p1q=Pq(0); var p2q=Pq(21934); int sd=alq=="right"?0:1; if(p2q[2]!=5||Math.Abs(p1q[sd]-p2q[sd])>0.01f){ fail++; Console.WriteLine("실패 숫자 늘어남 "+alq+" "+string.Join(",",p1q)+" / "+string.Join(",",p2q)); } }
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }
