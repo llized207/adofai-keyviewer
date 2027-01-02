@@ -20,11 +20,12 @@ namespace DMNoteKeyViewer
             internal bool Asked;
         }
 
-        sealed class Job { public bool Write, Auto; public int Value; }
+        sealed class Job { public bool Write, Auto, Fresh; public int Value; }
 
         static readonly object gate = new object();
         static readonly Dictionary<string, Info> infos = new Dictionary<string, Info>();
         static readonly Dictionary<string, Job> jobs = new Dictionary<string, Job>();
+        static readonly HashSet<string> again = new HashSet<string>(); // 캠을 다시 꽂았을 수 있어서 새로 열어야 하는 것
         static bool running;
         internal static Action<string> Log = s => { };
 
@@ -54,8 +55,12 @@ namespace DMNoteKeyViewer
         public static void Started(string dev, string saved)
         {
             bool auto; int v;
-            if (Parse(saved, out auto, out v)) { Set(dev, auto, v); return; }
-            lock (gate) { Info i; if (infos.TryGetValue(dev, out i)) i.Asked = false; }
+            bool has = Parse(saved, out auto, out v); if (has) Set(dev, auto, v);
+            lock (gate)
+            {
+                Info i; Job j; if (!has && infos.TryGetValue(dev, out i)) i.Asked = false;
+                if (jobs.TryGetValue(dev, out j)) j.Fresh = true; else if (!has) again.Add(dev);
+            }
         }
 
         public static string Text(bool auto, int v) { return auto ? "auto" : v.ToString(System.Globalization.CultureInfo.InvariantCulture); }
@@ -74,6 +79,7 @@ namespace DMNoteKeyViewer
         static void Put(string dev, Job j)
         {
             Job old; if (!j.Write && jobs.TryGetValue(dev, out old) && old.Write) return; // 넣을 값이 있으면 넣으면서 읽어요
+            j.Fresh |= again.Remove(dev) || jobs.TryGetValue(dev, out old) && old.Fresh;
             jobs[dev] = j; Monitor.PulseAll(gate);
             if (running) return;
             running = true;
@@ -91,14 +97,14 @@ namespace DMNoteKeyViewer
                     string dev = null; Job j = null;
                     lock (gate)
                     {
-                        if (jobs.Count == 0) Monitor.Wait(gate, 3000); // 끄는 동안 계속 쓰게 잠깐 열어 둬요
+                        if (jobs.Count == 0 && !Monitor.Wait(gate, 3000) && lastSet != null) { Log("캠 화이트 밸런스 넣음: " + lastSet); lastSet = null; } // 끄는 동안 계속 쓰게 잠깐 열어 둬요
                         foreach (var k in jobs) { dev = k.Key; j = k.Value; break; }
                         if (dev == null) { running = false; return; }
                         jobs.Remove(dev);
                     }
                     try
                     {
-                        if (openDev != dev) { Free(ref amp); openDev = dev; amp = Open(dev); }
+                        if (openDev != dev || j.Fresh) { Free(ref amp); openDev = dev; amp = Open(dev); }
                         Do(dev, j, amp);
                     }
                     catch (Exception e)
@@ -110,6 +116,8 @@ namespace DMNoteKeyViewer
             }
             finally { Free(ref amp); if (co >= 0) CoUninitialize(); }
         }
+
+        static string lastSet;
 
         static void Do(string dev, Job j, IntPtr amp)
         {
@@ -124,9 +132,11 @@ namespace DMNoteKeyViewer
             if (ok && j.Write)
             {
                 int hr = Fn<FSet>(amp, 4)(amp, White, j.Value, j.Auto ? 1 : 2);
+                lastSet = dev + " " + Text(j.Auto, j.Value) + " (0x" + hr.ToString("X8") + ")";
                 if (hr < 0) Log("캠 화이트 밸런스가 안 들어갔어요: " + dev + " 0x" + hr.ToString("X8"));
             }
             if (ok && Fn<FGet>(amp, 5)(amp, White, out val, out fl) < 0) { val = j.Write ? j.Value : def; fl = j.Write && !j.Auto ? 2 : 1; }
+            if (ok && j.Write) lastSet += ", 읽어 보니 " + val + ((fl & 1) != 0 ? " 자동" : " 수동");
             lock (gate)
             {
                 var i = infos[dev]; Job next;
@@ -154,6 +164,36 @@ namespace DMNoteKeyViewer
 
         static T Fn<T>(IntPtr obj, int slot) where T : class { return (T)(object)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(obj), slot * IntPtr.Size), typeof(T)); }
         static void Free(ref IntPtr p) { if (p != IntPtr.Zero) { Marshal.Release(p); p = IntPtr.Zero; } }
+
+        /// <summary>게임이 보는 캠 이름들 (목록 순서 그대로). 똑같은 캠이 두 대면 게임은 이름 뒤에 번호를 붙여서, 몇 번째인지로 짝을 맞춰요.</summary>
+        public static volatile string[] Names;
+
+        /// <summary>윈도우 캠 중 이름이 맞는 것들(match: 2 똑같음, 1 번호만 다름)에서 열어 볼 차례. 몇 번째인지 알면 그것 하나만.</summary>
+        internal static List<int> Pick(string dev, List<int> match, string[] names)
+        {
+            var r = new List<int>(); int same = match.FindAll(m => m == 2).Count;
+            if (same == 1) { r.Add(match.IndexOf(2)); return r; }
+            for (int i = 0; i < match.Count; i++) if (same == 0 || match[i] == 2) r.Add(i);
+            if (r.Count < 2 || names == null) return r;
+            int at = -1, n = 0;
+            foreach (var s in names) if (Match(dev, s) > 0) { if (s == dev) at = n; n++; }
+            return n > 1 && at >= 0 ? at < r.Count ? new List<int> { r[at] } : new List<int>() : r;
+        }
+
+        /// <summary>4.27.1은 같은 이름의 캠 중 첫째에 값을 넣었어요. 그걸 한 번만 자동으로 되돌려요.</summary>
+        public static volatile bool Repair;
+
+        static void BackToAuto(IntPtr mk)
+        {
+            IntPtr flt = IntPtr.Zero, amp = IntPtr.Zero; int a, b, c, d, caps;
+            try
+            {
+                if (Fn<FBind>(mk, 8)(mk, IntPtr.Zero, IntPtr.Zero, ref IBaseFilter, out flt) < 0 || flt == IntPtr.Zero) return;
+                if (Marshal.QueryInterface(flt, ref IVideoProcAmp, out amp) < 0 || amp == IntPtr.Zero) return;
+                if (Fn<FRange>(amp, 3)(amp, White, out a, out b, out c, out d, out caps) >= 0 && (caps & 1) != 0) Fn<FSet>(amp, 4)(amp, White, d, 1);
+            }
+            finally { Free(ref amp); Free(ref flt); }
+        }
 
         static string why = ""; // 마지막으로 찾으면서 있었던 일 (로그)
 
@@ -190,10 +230,13 @@ namespace DMNoteKeyViewer
                     log.Append(log.Length > 0 ? ", " : "").Append('[').Append(name).Append(']');
                     if (m > 0) found.Add(new KeyValuePair<int, IntPtr>(m, mk)); else Free(ref mk);
                 }
-                int want = found.Exists(f => f.Key == 2) ? 2 : 1; // 똑같은 이름이 있으면 다른 캠은 안 건드려요
-                foreach (var f in found)
+                var pick = Pick(dev, found.ConvertAll(f => f.Key), Names);
+                if (Names != null) log.Append(" / 게임 캠: [").Append(string.Join("], [", Names)).Append(']');
+                if (Repair && pick.Count == 1 && pick[0] > 0) { Repair = false; BackToAuto(found[0].Value); log.Append(" / 첫째 캠은 자동으로 되돌림"); }
+                if (pick.Count > 0) log.Append(" →");
+                foreach (int at in pick)
                 {
-                    if (f.Key != want) continue;
+                    var f = found[at]; log.Append(" 같은 이름 ").Append(found.Count).Append("개 중 ").Append(at + 1).Append("번째");
                     IntPtr flt = IntPtr.Zero, amp = IntPtr.Zero; int a, b, c, d, caps;
                     try
                     {

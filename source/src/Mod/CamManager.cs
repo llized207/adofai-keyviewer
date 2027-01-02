@@ -53,7 +53,7 @@ namespace DMNoteKeyViewer
                     var d = WebCamTexture.devices;
                     var l = new string[d.Length];
                     for (int i = 0; i < d.Length; i++) l[i] = d[i].name;
-                    names = l;
+                    names = l; CamWhite.Names = l;
                 }
                 catch (Exception) { }
             float cost = Time.realtimeSinceStartup - t0;
@@ -191,6 +191,8 @@ namespace DMNoteKeyViewer
             if (Plat.Mac) return;
             string saved = ""; var l = Main.Settings.CamWhites;
             if (l != null) foreach (var s in l) if (s != null && s.StartsWith(dev + "|", StringComparison.Ordinal)) saved = s.Substring(dev.Length + 1);
+            if (saved.Length > 0) DeviceNames(); // 똑같은 캠이 두 대면 몇 번째인지 알아야 해요
+            if (!Main.Settings.CamWhiteV2) { Main.Settings.CamWhiteV2 = true; CamWhite.Repair = l != null && l.Count > 0; whiteSave = Time.unscaledTime + 1; }
             CamWhite.Log = Main.Log; CamWhite.Started(dev, saved);
         }
 
