@@ -2380,7 +2380,7 @@ namespace DMNoteKeyViewer.Core
         /// <summary>그림판에서 키를 고칠 때: 이 키가 기본/눌림일 때의 면과 글자 (편집 화면에서만).</summary>
         public FaceStyle LookOf(Dictionary<string, object> raw, bool active, List<DrawCmd> label)
         {
-            foreach (var v in keys)
+            foreach (var v in LookVis())
             {
                 if (!ReferenceEquals(v.Key.Raw, raw) || v.IdleFace == null) continue;
                 bool pv = PressVisible; var pp = PreviewPressed; float mix = v.Mix;
@@ -2390,6 +2390,8 @@ namespace DMNoteKeyViewer.Core
             }
             return null;
         }
+
+        IEnumerable<KeyVis> LookVis() { foreach (var v in keys) yield return v; foreach (var v in statVis) yield return v; }
 
         DrawCmd TextCmd(KeyElement k, float x, float y, float w, float h, string text, float size, bool bold, bool italic, RGBA color, string font, int weight)
         {
@@ -2417,10 +2419,11 @@ namespace DMNoteKeyViewer.Core
             bool counterOn = cs != null && cs.Enabled; // 키마다 '카운터 표시'만 보면 돼요 (전체 스위치 없음)
             bool inside = counterOn && cs.Placement != "outside";
             bool outside = counterOn && cs.Placement == "outside";
-            string label = face.ShowText && v.HasText ? (v.Label ?? "") : "";
+            string slot = v.HasText ? v.Label ?? "" : "", label = face.ShowText ? slot : ""; // slot: 그림판에서 글자가 그림이 된 키도 숫자는 원래 자리에
             var ts = v.Text;
-            if (v.ActiveText != null && !v.IsStat && Down(v)) { ts = v.ActiveText; if (face.ShowText) label = ts.Text ?? ""; }
+            if (v.ActiveText != null && !v.IsStat && Down(v)) { ts = v.ActiveText; slot = ts.Text ?? ""; if (face.ShowText) label = slot; }
             if (label.Trim().Length == 0 || ts.Opacity <= 0) label = "";
+            if (!face.Square || slot.Trim().Length == 0 || ts.Opacity <= 0) slot = label;
             bool lBold = ts.Weight >= 600;
 
             int count = counterOn ? CountFor(v) : 0;
@@ -2461,7 +2464,7 @@ namespace DMNoteKeyViewer.Core
             }
             else
             {
-                var lm = MeasureLines(v, label, ts.FontSize, lBold, ts.FontFamily);
+                var lm = MeasureLines(v, slot, ts.FontSize, lBold, ts.FontFamily);
                 var cm = MeasureText(countText, cs.FontSize, cs.Bold, cs.FontFamily ?? v.Text.FontFamily);
                 bool horizontal = cs.Align == "left" || cs.Align == "right";
                 bool counterFirst = cs.Align == "left" || cs.Align == "top";

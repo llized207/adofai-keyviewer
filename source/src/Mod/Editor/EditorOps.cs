@@ -125,6 +125,7 @@ namespace DMNoteKeyViewer
                 }
                 else
                 {
+                    if (selKind == 1) opts.Add(new KeyValuePair<string, string>("키 그림 그리기", "drawidle"));
                     if (selKind == 2) opts.Add(new KeyValuePair<string, string>("키로 만들기", "tokey"));
                     if (selKind == 2) opts.Add(HostIndex(El()) >= 0 ? new KeyValuePair<string, string>("키에서 떼기", "detach") : new KeyValuePair<string, string>("키에 붙이기", "attach"));
                     if (selKind == 2 && TextStyle(El()) != null) opts.Add(new KeyValuePair<string, string>("글자 분리", "textpick"));

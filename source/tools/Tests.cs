@@ -1171,6 +1171,19 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
         var sq=new byte[40*20*4]; for(int i=0;i<sq.Length;i++) sq[i]=255; var qm=new bool[800]; for(int i=0;i<800;i++) qm[i]=true; var sqp=new PaintPiece(sq,40,qm,new[]{0,0,40,20});
         foreach(var dg in new[]{17f,45f,133.5f,-60f}) foreach(var cr2 in new[]{false,true}){ var tq2=sqp.Turn(dg,50,50,cr2,out bb); var full=tq2.DrawFull(bb,100,100,true); double area=0,mx2=0,my2=0; for(int y=0;y<100;y++)for(int x=0;x<100;x++){ double a=full[(y*100+x)*4+3]/255.0; area+=a; mx2+=a*(x+.5); my2+=a*(y+.5);} Cs("넓이·가운데 "+dg+" "+area.ToString("0.0")+" "+(mx2/area).ToString("0.00"),Math.Abs(area-800)<(cr2?40:12)&&Math.Abs(mx2/area-50)<0.1&&Math.Abs(my2/area-50)<0.1); }
     }
+    // ── 통계 칸도 그림판에서 ──
+    {
+        Action<string,bool> Cz=(nz,bz)=>{ if(!bz){ fail++; Console.WriteLine("실패 통계 그림: "+nz); } };
+        string pngz=Preset.ImagePrefix+"zz"; var bytz=new PaintDoc(60,60,null).Encode(0,0,60,60);
+        foreach(var alz in new[]{"top","bottom","left","right"}) foreach(var mdz in new[]{"center","between"}) foreach(var kz in new[]{"stat","key"}){
+            string bz0="\"dx\":0,\"dy\":0,\"width\":160,\"height\":60,\"displayText\":\"토탈\",\"counter\":{\"enabled\":true,\"placement\":\"inside\",\"align\":\""+alz+"\",\"alignMode\":\""+mdz+"\"}";
+            Func<string,Scene> Mz=ex=>{ string el0="[{"+bz0+ex+"}]"; var pz=Preset.FromRoot((Dictionary<string,object>)Json.Parse(kz=="stat"?"{\"statPositions\":{\"t\":[{\"statType\":\"total\","+bz0+ex+"}]}}":"{\"keys\":{\"t\":[\"A\"]},\"keyPositions\":{\"t\":"+el0+"}}")); pz.Images["zz"]=new EmbeddedResource{Id="zz",Data=bytz}; return new Scene(pz,"t",1f,new CvGfx(),new BakeCache()); };
+            Func<Scene,List<DrawCmd>> Tz=sz=>{ var lz=new List<DrawCmd>(); sz.BuildCommands(1,lz); return lz.Where(qz=>qz.Kind==CmdKind.Text).ToList(); };
+            var az=Tz(Mz("")); var cz=Tz(Mz(",\"inactiveImage\":\""+pngz+"\",\"idlePainted\":\""+pngz+"\"")); string tg=kz+" "+alz+" "+mdz;
+            Cz(tg+" 글자 "+az.Count+" → "+cz.Count,az.Count==2&&cz.Count==1);
+            if(az.Count==2&&cz.Count==1){ var nz2=az.First(qz=>!qz.Label); Cz(tg+" 숫자 자리 "+nz2.X+","+nz2.Y+" "+cz[0].X+","+cz[0].Y,nz2.X==cz[0].X&&nz2.Y==cz[0].Y); }
+        }
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

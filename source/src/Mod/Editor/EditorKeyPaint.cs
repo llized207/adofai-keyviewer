@@ -148,12 +148,16 @@ namespace DMNoteKeyViewer
             StartPaint(st, el, -1, 1); st.Active = 0; paintKey = act ? 1 : 0; ptool = PT.Pen;
             lookFor = st; lookBase = st.Layers[0]; lookPx = (byte[])lookBase.Doc.Px.Clone(); lookK = k; lookText.Clear();
             for (int i = 1; i < st.Layers.Count; i++) lookText.Add(new KeyValuePair<PaintLayer, PaintShape>(st.Layers[i], st.Layers[i].Shape));
+            if (IsStatEl(el) && J.Bool(J.Obj(el, "counter") ?? el, "enabled", true)) Toast("숫자는 계속 바뀌어서 여기엔 안 보여요. 저장하면 원래 자리에 그대로 나와요");
             return true;
         }
 
+        /// <summary>KPS·Total 같은 통계 칸인지 (눌린 모습이 없어요).</summary>
+        bool IsStatEl(Dictionary<string, object> el) { var l = ElemList(1); return l != null && l.Contains(el); }
+
         void SaveKeyLook(Dictionary<string, object> el, bool act)
         {
-            bool both = !act && string.IsNullOrEmpty(J.Str(el, "activeImage")); PaintStack press = null;
+            bool stat = IsStatEl(el), both = !act && !stat && string.IsNullOrEmpty(J.Str(el, "activeImage")); PaintStack press = null;
             if (both) try { press = PressedLook(el); } catch (Exception e) { Main.Log("눌린 모습을 못 만들었어요: " + e); }
             if (WaitFont(paint) || press != null && WaitFont(press)) { Toast("글꼴을 준비하는 중이에요. 잠깐 뒤에 다시 눌러 주세요"); return; } // 지금 저장하면 글자가 빠진 그림이 돼요
             var raw = Json.Parse(Json.Write(el)) as Dictionary<string, object>;
