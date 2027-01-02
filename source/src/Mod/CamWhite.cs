@@ -114,7 +114,7 @@ namespace DMNoteKeyViewer
         static void Do(string dev, Job j, IntPtr amp)
         {
             int min = 0, max = 0, step = 0, def = 0, caps = 0, val = 0, fl = 0;
-            bool ok = amp != IntPtr.Zero && Fn<FRange>(amp, 3)(amp, White, out min, out max, out step, out def, out caps) >= 0 && max > min && (caps & 2) != 0;
+            bool ok = amp != IntPtr.Zero && Fn<FRange>(amp, 3)(amp, White, out min, out max, out step, out def, out caps) >= 0 && max > min;
             bool first;
             lock (gate)
             {
@@ -133,7 +133,7 @@ namespace DMNoteKeyViewer
                 if (ok && !(jobs.TryGetValue(dev, out next) && next.Write)) { i.Value = j.Write && !j.Auto ? j.Value : Snap(i, val); i.Auto = i.HasAuto && (fl & 1) != 0; }
                 i.Ok = ok; i.Ready = true;
             }
-            if (first) Log("캠 화이트 밸런스: " + dev + (ok ? " " + min + "~" + max + " (기본 " + def + ", 지금 " + ((fl & 1) != 0 ? "자동" : val.ToString()) + ")" : " 지원 안 함"));
+            if (first) Log("캠 화이트 밸런스: " + dev + (ok ? " " + min + "~" + max + " (기본 " + def + ", 지금 " + ((fl & 1) != 0 ? "자동" : val.ToString()) + ")" : " 지원 안 함") + " / 윈도우 캠: " + why);
         }
 
         // ── 윈도우 (DirectShow) ──
@@ -155,30 +155,62 @@ namespace DMNoteKeyViewer
         static T Fn<T>(IntPtr obj, int slot) where T : class { return (T)(object)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(obj), slot * IntPtr.Size), typeof(T)); }
         static void Free(ref IntPtr p) { if (p != IntPtr.Zero) { Marshal.Release(p); p = IntPtr.Zero; } }
 
-        /// <summary>이름이 같은 캠을 찾아서 그 캠의 화질 설정을 열어요. 없거나 지원 안 하면 0.</summary>
+        static string why = ""; // 마지막으로 찾으면서 있었던 일 (로그)
+
+        /// <summary>게임이 보는 이름(뒤에 번호가 붙기도 해요)과 윈도우 이름이 얼마나 맞는지. 2 똑같음, 1 번호만 다름, 0 다른 캠.</summary>
+        internal static int Match(string dev, string name)
+        {
+            if (string.IsNullOrEmpty(name)) return 0;
+            dev = dev.Trim(); name = name.Trim();
+            if (string.Equals(dev, name, StringComparison.OrdinalIgnoreCase)) return 2;
+            return string.Equals(NoNumber(dev), NoNumber(name), StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        }
+
+        /// <summary>끝에 붙은 " 1", " #2", " (3)"을 떼요. 모델 번호(C920)는 띄어쓰기가 없어서 그대로예요.</summary>
+        static string NoNumber(string s)
+        {
+            int e = s.Length; while (e > 0 && (char.IsDigit(s[e - 1]) || s[e - 1] == '#' || s[e - 1] == '(' || s[e - 1] == ')')) e--;
+            return e > 0 && e < s.Length && s[e - 1] == ' ' ? s.Substring(0, e).TrimEnd() : s;
+        }
+
+        /// <summary>그 캠의 화질 설정을 열어요. 이름이 똑같은 것, 없으면 번호만 다른 것 중에 되는 것. 없거나 지원 안 하면 0.</summary>
         static IntPtr Open(string dev)
         {
-            IntPtr de = IntPtr.Zero, en = IntPtr.Zero;
+            IntPtr de = IntPtr.Zero, en = IntPtr.Zero; var found = new List<KeyValuePair<int, IntPtr>>(); var log = new System.Text.StringBuilder();
             try
             {
                 int hr = CoCreateInstance(ref DevEnum, IntPtr.Zero, 1, ref ICreateDevEnum, out de);
                 if (hr < 0) throw new Exception("0x" + hr.ToString("X8"));
-                if (Fn<FClass>(de, 3)(de, ref VideoIn, out en, 0) != 0 || en == IntPtr.Zero) return IntPtr.Zero; // 캠이 하나도 없어요
+                if (Fn<FClass>(de, 3)(de, ref VideoIn, out en, 0) != 0 || en == IntPtr.Zero) { why = "윈도우 캠 목록이 비어 있음"; return IntPtr.Zero; }
                 for (int n = 0; n < 64; n++)
                 {
-                    IntPtr mk = IntPtr.Zero, flt = IntPtr.Zero, amp = IntPtr.Zero;
+                    IntPtr mk;
+                    if (Fn<FNext>(en, 3)(en, 1, out mk, IntPtr.Zero) != 0 || mk == IntPtr.Zero) break;
+                    string name = NameOf(mk); int m = Match(dev, name);
+                    log.Append(log.Length > 0 ? ", " : "").Append('[').Append(name).Append(']');
+                    if (m > 0) found.Add(new KeyValuePair<int, IntPtr>(m, mk)); else Free(ref mk);
+                }
+                int want = found.Exists(f => f.Key == 2) ? 2 : 1; // 똑같은 이름이 있으면 다른 캠은 안 건드려요
+                foreach (var f in found)
+                {
+                    if (f.Key != want) continue;
+                    IntPtr flt = IntPtr.Zero, amp = IntPtr.Zero; int a, b, c, d, caps;
                     try
                     {
-                        if (Fn<FNext>(en, 3)(en, 1, out mk, IntPtr.Zero) != 0 || mk == IntPtr.Zero) return IntPtr.Zero;
-                        if (NameOf(mk) != dev) continue;
-                        if (Fn<FBind>(mk, 8)(mk, IntPtr.Zero, IntPtr.Zero, ref IBaseFilter, out flt) < 0 || flt == IntPtr.Zero) return IntPtr.Zero;
-                        return Marshal.QueryInterface(flt, ref IVideoProcAmp, out amp) >= 0 ? amp : IntPtr.Zero;
+                        hr = Fn<FBind>(f.Value, 8)(f.Value, IntPtr.Zero, IntPtr.Zero, ref IBaseFilter, out flt);
+                        if (hr < 0 || flt == IntPtr.Zero) { log.Append(" 열기 실패 0x").Append(hr.ToString("X8")); continue; }
+                        hr = Marshal.QueryInterface(flt, ref IVideoProcAmp, out amp);
+                        if (hr < 0 || amp == IntPtr.Zero) { log.Append(" 화질 설정 없음 0x").Append(hr.ToString("X8")); continue; }
+                        hr = Fn<FRange>(amp, 3)(amp, White, out a, out b, out c, out d, out caps);
+                        log.Append(" 범위 0x").Append(hr.ToString("X8")).Append(' ').Append(a).Append('~').Append(b).Append(" 방식 ").Append(caps);
+                        if (hr < 0 || b <= a) { Free(ref amp); continue; }
+                        return amp;
                     }
-                    finally { Free(ref flt); Free(ref mk); }
+                    finally { Free(ref flt); }
                 }
                 return IntPtr.Zero;
             }
-            finally { Free(ref en); Free(ref de); }
+            finally { why = why.Length > 0 && log.Length == 0 ? why : log.ToString(); foreach (var f in found) Marshal.Release(f.Value); Free(ref en); Free(ref de); }
         }
 
         static string NameOf(IntPtr mk)

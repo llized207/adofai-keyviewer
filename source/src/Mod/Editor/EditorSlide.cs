@@ -15,7 +15,7 @@ namespace DMNoteKeyViewer
     {
         const float RowPlain = 32, RowNum = 46, RowXY = 62;
 
-        static float RowH(Row row) { return row.Kind == RK.Number ? RowNum : row.Kind == RK.XY ? RowXY : RowPlain + row.More; }
+        static float RowH(Row row) { return row.Kind == RK.Number ? RowNum : row.Kind == RK.XY ? RowXY : row.Kind == RK.Info ? RowPlain + (InfoLines(row.Label, InfoW).Count - 1) * InfoStep : RowPlain + row.More; }
 
         static float RowsH(IList<Row> rows)
         {

@@ -1045,9 +1045,38 @@ namespace DMNoteKeyViewer
 
         Rect ToScreen(Rect local) { return new Rect(local.x + clipOrigin.x, local.y + clipOrigin.y, local.width, local.height); }
 
+        const float InfoStep = 18, InfoW = 196; // 안내 줄: 줄 간격, 글자가 들어가는 너비
+        static string infoText; static float infoW, infoK; static List<string> infoLines;
+
+        /// <summary>안내 글을 칸 너비에 맞게 띄어쓰기에서 나눠요 (띄어쓰기가 없는 말은 글자에서).</summary>
+        static List<string> InfoLines(string text, float w)
+        {
+            text = Loc.T(text);
+            if (infoLines != null && infoText == text && infoW == w && infoK == Ui.K) return infoLines;
+            var l = new List<string>(); string cur = ""; int cut = -1;
+            foreach (char c in text)
+            {
+                if (cur.Length > 0 && Ui.TextWidth(cur + c, 12.5f, false) > w)
+                {
+                    if (c == ' ') { l.Add(cur); cur = ""; cut = -1; continue; }
+                    string rest = cut > 0 ? cur.Substring(cut + 1) : ""; l.Add(cut > 0 ? cur.Substring(0, cut) : cur); cur = rest; cut = -1;
+                }
+                if (c == ' ') cut = cur.Length;
+                cur += c;
+            }
+            if (cur.Length > 0) l.Add(cur);
+            infoText = text; infoW = w; infoK = Ui.K; return infoLines = l;
+        }
+
         void DrawRow(Row row, float x, float y, float w, Dictionary<string, object> el)
         {
             float right = x + w - 10;
+            if (row.Kind == RK.Info)
+            {
+                var ln = InfoLines(row.Label, w - 20);
+                for (int i = 0; i < ln.Count; i++) Ui.Text(Ui.R(x + 10, y + i * InfoStep, w - 20, 32), ln[i], 12.5f, Ui.Label);
+                return;
+            }
             if (row.Kind != RK.Segment) Ui.Text(Ui.R(x + 10, y, 120, 32), row.Label, 12.5f, Ui.Label);
             switch (row.Kind)
             {
