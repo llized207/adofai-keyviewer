@@ -1,0 +1,197 @@
+// ADOFAI KeyViewer (얼불춤 UMM 모드) - Copyright (C) 2026-2027 라이즈 llized
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace DMNoteKeyViewer
+{
+    /// <summary>
+    /// 캠 기기 자체의 화이트 밸런스 (OBS의 [비디오 구성]과 같은 값). 나온 영상에 색을 입히는 게 아니라 캠이 찍을 때부터 바뀌어요.
+    /// 윈도우에 물어보는 일은 오래 걸릴 수 있어서 따로 도는 스레드에서만 해요. 고른 값은 캠마다 이 컴퓨터에 저장해요.
+    /// </summary>
+    public static class CamWhite
+    {
+        public sealed class Info
+        {
+            public volatile bool Ready, Ok; // Ready: 물어봤어요, Ok: 이 캠은 바꿀 수 있어요
+            public int Min, Max, Step, Def, Value; public bool HasAuto, Auto;
+            internal bool Asked;
+        }
+
+        sealed class Job { public bool Write, Auto; public int Value; }
+
+        static readonly object gate = new object();
+        static readonly Dictionary<string, Info> infos = new Dictionary<string, Info>();
+        static readonly Dictionary<string, Job> jobs = new Dictionary<string, Job>();
+        static bool running;
+        internal static Action<string> Log = s => { };
+
+        /// <summary>이 캠의 값 (메인 스레드). 처음이면 물어보기 시작하고, 답이 올 때까지 Ready가 꺼져 있어요.</summary>
+        public static Info Get(string dev)
+        {
+            lock (gate)
+            {
+                Info i; if (!infos.TryGetValue(dev, out i)) infos[dev] = i = new Info();
+                if (!i.Asked) { i.Asked = true; Put(dev, new Job()); }
+                return i;
+            }
+        }
+
+        public static void Set(string dev, bool auto, int value)
+        {
+            lock (gate)
+            {
+                Info i; if (!infos.TryGetValue(dev, out i)) infos[dev] = i = new Info();
+                i.Asked = true;
+                if (i.Ok) { i.Auto = auto; i.Value = value = Snap(i, value); }
+                Put(dev, new Job { Write = true, Auto = auto, Value = value });
+            }
+        }
+
+        /// <summary>캠이 켜졌어요: 저장한 값이 있으면 다시 넣고, 없으면 다음에 볼 때 새로 읽어요 (뽑았다 꽂으면 캠이 잊어버려요).</summary>
+        public static void Started(string dev, string saved)
+        {
+            bool auto; int v;
+            if (Parse(saved, out auto, out v)) { Set(dev, auto, v); return; }
+            lock (gate) { Info i; if (infos.TryGetValue(dev, out i)) i.Asked = false; }
+        }
+
+        public static string Text(bool auto, int v) { return auto ? "auto" : v.ToString(System.Globalization.CultureInfo.InvariantCulture); }
+        public static bool Parse(string s, out bool auto, out int v)
+        {
+            v = 0; auto = s == "auto";
+            return auto || int.TryParse(s, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out v);
+        }
+
+        internal static int Snap(Info i, int v)
+        {
+            v = Math.Max(i.Min, Math.Min(i.Max, v)); int st = Math.Max(1, i.Step);
+            return Math.Min(i.Max, i.Min + (v - i.Min + st / 2) / st * st);
+        }
+
+        static void Put(string dev, Job j)
+        {
+            Job old; if (!j.Write && jobs.TryGetValue(dev, out old) && old.Write) return; // 넣을 값이 있으면 넣으면서 읽어요
+            jobs[dev] = j; Monitor.PulseAll(gate);
+            if (running) return;
+            running = true;
+            new Thread(Run) { IsBackground = true, Name = "DMNoteKeyViewer.CamWhite" }.Start();
+        }
+
+        static void Run()
+        {
+            int co = -1; string openDev = null; IntPtr amp = IntPtr.Zero;
+            try { co = CoInitializeEx(IntPtr.Zero, 0); } catch (Exception) { }
+            try
+            {
+                while (true)
+                {
+                    string dev = null; Job j = null;
+                    lock (gate)
+                    {
+                        if (jobs.Count == 0) Monitor.Wait(gate, 3000); // 끄는 동안 계속 쓰게 잠깐 열어 둬요
+                        foreach (var k in jobs) { dev = k.Key; j = k.Value; break; }
+                        if (dev == null) { running = false; return; }
+                        jobs.Remove(dev);
+                    }
+                    try
+                    {
+                        if (openDev != dev) { Free(ref amp); openDev = dev; amp = Open(dev); }
+                        Do(dev, j, amp);
+                    }
+                    catch (Exception e)
+                    {
+                        Free(ref amp); openDev = null; Log("캠 화이트 밸런스를 못 다뤘어요: " + dev + " " + e.Message);
+                        lock (gate) { var i = infos[dev]; i.Ok = false; i.Ready = true; }
+                    }
+                }
+            }
+            finally { Free(ref amp); if (co >= 0) CoUninitialize(); }
+        }
+
+        static void Do(string dev, Job j, IntPtr amp)
+        {
+            int min = 0, max = 0, step = 0, def = 0, caps = 0, val = 0, fl = 0;
+            bool ok = amp != IntPtr.Zero && Fn<FRange>(amp, 3)(amp, White, out min, out max, out step, out def, out caps) >= 0 && max > min && (caps & 2) != 0;
+            bool first;
+            lock (gate)
+            {
+                var i = infos[dev]; first = !i.Ready;
+                if (ok) { i.Min = min; i.Max = max; i.Step = step; i.Def = def; i.HasAuto = (caps & 1) != 0; if (j.Write) { j.Value = Snap(i, j.Value); j.Auto &= i.HasAuto; } }
+            }
+            if (ok && j.Write)
+            {
+                int hr = Fn<FSet>(amp, 4)(amp, White, j.Value, j.Auto ? 1 : 2);
+                if (hr < 0) Log("캠 화이트 밸런스가 안 들어갔어요: " + dev + " 0x" + hr.ToString("X8"));
+            }
+            if (ok && Fn<FGet>(amp, 5)(amp, White, out val, out fl) < 0) { val = j.Write ? j.Value : def; fl = j.Write && !j.Auto ? 2 : 1; }
+            lock (gate)
+            {
+                var i = infos[dev]; Job next;
+                if (ok && !(jobs.TryGetValue(dev, out next) && next.Write)) { i.Value = j.Write && !j.Auto ? j.Value : Snap(i, val); i.Auto = i.HasAuto && (fl & 1) != 0; }
+                i.Ok = ok; i.Ready = true;
+            }
+            if (first) Log("캠 화이트 밸런스: " + dev + (ok ? " " + min + "~" + max + " (기본 " + def + ", 지금 " + ((fl & 1) != 0 ? "자동" : val.ToString()) + ")" : " 지원 안 함"));
+        }
+
+        // ── 윈도우 (DirectShow) ──
+        const int White = 7;
+        static Guid DevEnum = new Guid("62BE5D10-60EB-11d0-BD3B-00A0C911CE86"), ICreateDevEnum = new Guid("29840822-5B84-11D0-BD3B-00A0C911CE86"), VideoIn = new Guid("860BB310-5D01-11d0-BD3B-00A0C911CE86"),
+            IPropertyBag = new Guid("55272A00-42CB-11CE-8135-00AA004BB851"), IBaseFilter = new Guid("56a86895-0ad4-11ce-b03a-0020af0ba770"), IVideoProcAmp = new Guid("C6E13360-30AC-11d0-A18C-00A0C9118956");
+        [DllImport("ole32.dll")] static extern int CoInitializeEx(IntPtr reserved, int kind);
+        [DllImport("ole32.dll")] static extern void CoUninitialize();
+        [DllImport("ole32.dll")] static extern int CoCreateInstance(ref Guid cls, IntPtr outer, int ctx, ref Guid iid, out IntPtr obj);
+        [DllImport("oleaut32.dll")] static extern int VariantClear(IntPtr v);
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int FClass(IntPtr me, ref Guid cls, out IntPtr en, int flags);         // ICreateDevEnum 3
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int FNext(IntPtr me, int n, out IntPtr one, IntPtr got);                // IEnumMoniker 3
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int FBind(IntPtr me, IntPtr ctx, IntPtr left, ref Guid iid, out IntPtr o); // IMoniker 8, 9
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int FRead(IntPtr me, IntPtr name, IntPtr variant, IntPtr log);           // IPropertyBag 3
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int FRange(IntPtr me, int prop, out int min, out int max, out int step, out int def, out int caps); // IAMVideoProcAmp 3
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int FSet(IntPtr me, int prop, int value, int flags);                    // 4
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int FGet(IntPtr me, int prop, out int value, out int flags);            // 5
+
+        static T Fn<T>(IntPtr obj, int slot) where T : class { return (T)(object)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(obj), slot * IntPtr.Size), typeof(T)); }
+        static void Free(ref IntPtr p) { if (p != IntPtr.Zero) { Marshal.Release(p); p = IntPtr.Zero; } }
+
+        /// <summary>이름이 같은 캠을 찾아서 그 캠의 화질 설정을 열어요. 없거나 지원 안 하면 0.</summary>
+        static IntPtr Open(string dev)
+        {
+            IntPtr de = IntPtr.Zero, en = IntPtr.Zero;
+            try
+            {
+                int hr = CoCreateInstance(ref DevEnum, IntPtr.Zero, 1, ref ICreateDevEnum, out de);
+                if (hr < 0) throw new Exception("0x" + hr.ToString("X8"));
+                if (Fn<FClass>(de, 3)(de, ref VideoIn, out en, 0) != 0 || en == IntPtr.Zero) return IntPtr.Zero; // 캠이 하나도 없어요
+                for (int n = 0; n < 64; n++)
+                {
+                    IntPtr mk = IntPtr.Zero, flt = IntPtr.Zero, amp = IntPtr.Zero;
+                    try
+                    {
+                        if (Fn<FNext>(en, 3)(en, 1, out mk, IntPtr.Zero) != 0 || mk == IntPtr.Zero) return IntPtr.Zero;
+                        if (NameOf(mk) != dev) continue;
+                        if (Fn<FBind>(mk, 8)(mk, IntPtr.Zero, IntPtr.Zero, ref IBaseFilter, out flt) < 0 || flt == IntPtr.Zero) return IntPtr.Zero;
+                        return Marshal.QueryInterface(flt, ref IVideoProcAmp, out amp) >= 0 ? amp : IntPtr.Zero;
+                    }
+                    finally { Free(ref flt); Free(ref mk); }
+                }
+                return IntPtr.Zero;
+            }
+            finally { Free(ref en); Free(ref de); }
+        }
+
+        static string NameOf(IntPtr mk)
+        {
+            IntPtr bag = IntPtr.Zero, name = Marshal.StringToHGlobalUni("FriendlyName"), v = Marshal.AllocHGlobal(32);
+            for (int i = 0; i < 32; i++) Marshal.WriteByte(v, i, 0);
+            try
+            {
+                if (Fn<FBind>(mk, 9)(mk, IntPtr.Zero, IntPtr.Zero, ref IPropertyBag, out bag) < 0 || bag == IntPtr.Zero) return null;
+                if (Fn<FRead>(bag, 3)(bag, name, v, IntPtr.Zero) < 0 || Marshal.ReadInt16(v) != 8) return null; // 8 = BSTR
+                var s = Marshal.ReadIntPtr(v, 8); return s == IntPtr.Zero ? null : Marshal.PtrToStringUni(s);
+            }
+            finally { try { VariantClear(v); } catch (Exception) { } Marshal.FreeHGlobal(v); Marshal.FreeHGlobal(name); Free(ref bag); }
+        }
+    }
+}

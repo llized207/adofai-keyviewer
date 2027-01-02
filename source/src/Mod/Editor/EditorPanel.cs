@@ -796,10 +796,25 @@ namespace DMNoteKeyViewer
             });
             if (!video) a.Rows.Add(Num("copa", "불투명도", "opacity", 100, "%", el, 0, 100));
             cards.Add(a);
-            if (!video && !screen) BuildCamColor(cards, el);
+            if (!video && !screen) { BuildCamWhite(cards, el); BuildCamColor(cards, el); }
             if (video) BuildVideoCards(cards, el);
             BuildCamCrop(cards, el);
             BuildCamShape(cards, el);
+        }
+
+        /// <summary>캠 기기 자체의 화이트 밸런스 카드 (OBS의 비디오 구성과 같은 값).</summary>
+        void BuildCamWhite(List<CardDef> cards, Dictionary<string, object> el)
+        {
+            string dev = J.Str(el, "device", "") ?? ""; var w = CamManager.White(dev);
+            if (w == null || !w.Ready) return;
+            var q = new CardDef(); cards.Add(q);
+            if (!w.Ok) { q.Rows.Add(new Row { Kind = RK.Info, Label = "이 캠은 캠 자체 화이트 밸런스를 바꿀 수 없어요" }); return; }
+            if (w.HasAuto) q.Rows.Add(new Row { Kind = RK.Toggle, Label = "캠 화이트 밸런스 자동", GetB = () => w.Auto, SetB = v => { CamManager.SetWhite(dev, v, w.Value); } });
+            if (!w.Auto) q.Rows.Add(new Row
+            {
+                Kind = RK.Number, Id = "cwb", Label = "캠 화이트 밸런스", Suffix = "", HasRange = true, Range = new SlideRange(w.Min, w.Max) { Curve = false },
+                GetN = () => w.Value, SetN = v => { CamManager.SetWhite(dev, false, Mathf.RoundToInt(v)); },
+            });
         }
 
         /// <summary>캠 색 필터 카드.</summary>
@@ -813,7 +828,7 @@ namespace DMNoteKeyViewer
                 GetS = () => J.Str(el, "camFilter", "") ?? "", SetS = v => { if (v.Length > 0) el["camFilter"] = v; else el.Remove("camFilter"); Changed(); },
             });
             if (!string.IsNullOrEmpty(J.Str(el, "camFilter"))) q.Rows.Add(Num("cfam", "필터 세기", "camFilterAmount", 100, "%", el, 0, 100));
-            q.Rows.Add(new Row { Kind = RK.Button, Label = "화이트 밸런스", Suffix = "자동", Click = () => AutoWhite(el) });
+            q.Rows.Add(new Row { Kind = RK.Button, Label = "색온도 자동 맞춤", Suffix = "맞추기", Click = () => AutoWhite(el) });
             q.Rows.Add(Num("cftm", "색온도", "camTemp", 0, "", el, -100, 100));
             q.Rows.Add(Num("cftn", "틴트", "camTint", 0, "", el, -100, 100));
             q.Rows.Add(Num("cfbr", "밝기", "camBrightness", 100, "%", el, 0, 200));

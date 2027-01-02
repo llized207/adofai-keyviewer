@@ -41,6 +41,7 @@ namespace DMNoteKeyViewer
         public bool PuppetCam, PuppetMic; public string PuppetCamDev = "", PuppetMicDev = ""; public string SoundDevice = ""; // 키 소리를 낼 장치 (비어 있으면 윈도우 기본)
         public bool ExportCounts = true; // 내보낼 때 누른 횟수도 담기
         public List<string> CamModes = new List<string>(); // 캠마다 고른 화질 "이름|번호" (없으면 자동)
+        public List<string> CamWhites = new List<string>(); // 캠마다 고른 캠 자체 화이트 밸런스 "이름|auto" 또는 "이름|값" (없으면 안 건드려요)
         public bool FastSound = true; // 키 소리를 게임을 안 거치고 바로 (지연 줄이기)
         public float PuppetMicGain = 100f;
         public bool PuppetMicClean = true; // 마이크 잡음 제거 (키보드 소리 등은 빼고 사람 목소리만)

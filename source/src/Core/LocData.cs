@@ -1101,7 +1101,7 @@ namespace DMNoteKeyViewer.Core
             new[] { "선명한 색", "Vivid", "鲜艳", "鮮やか" },
             new[] { "색 반전", "Invert colors", "反色", "色反転" },
             new[] { "필터 세기", "Filter strength", "滤镜强度", "フィルターの強さ" },
-            new[] { "화이트 밸런스", "White balance", "白平衡", "ホワイトバランス" },
+            new[] { "색온도 자동 맞춤", "Auto-fit temperature", "自动匹配色温", "色温度を自動調整" },
             new[] { "색온도", "Temperature", "色温", "色温度" },
             new[] { "틴트", "Tint", "色调偏移", "色かぶり" },
             new[] { "필터 지우기", "Clear filters", "清除滤镜", "フィルターを消す" },
@@ -1140,6 +1140,9 @@ namespace DMNoteKeyViewer.Core
             new[] { "키 그림을 바꿨어요. 눌렀을 때 모습에도 같이 넣었어요 (Ctrl+Z로 되돌리기)", "Key image changed, including the pressed look (Ctrl+Z to undo)", "已更改按键图案，按下外观也一并更改（Ctrl+Z 撤销）", "キーの絵を変えました。押した時の絵にも入れました（Ctrl+Z で元に戻す）" },
             new[] { "글꼴을 준비하는 중이에요. 잠깐 뒤에 다시 눌러 주세요", "Preparing the font. Try again in a moment", "正在准备字体，请稍后再试", "フォントを準備中です。少し待ってからもう一度押してください" },
             new[] { "그림이 너무 커서 돌릴 수 없어요. 크기를 줄이고 해 주세요", "The picture is too large to rotate. Make it smaller first", "图片太大，无法旋转，请先缩小", "絵が大きすぎて回せません。小さくしてからやってください" },
+            new[] { "캠 화이트 밸런스", "Camera white balance", "摄像头白平衡", "カメラのホワイトバランス" },
+            new[] { "캠 화이트 밸런스 자동", "Camera auto white balance", "摄像头自动白平衡", "カメラの自動ホワイトバランス" },
+            new[] { "이 캠은 캠 자체 화이트 밸런스를 바꿀 수 없어요", "This camera's own white balance can't be changed", "此摄像头不支持调整自身白平衡", "このカメラは本体のホワイトバランスを変更できません" },
         };
     }
 }

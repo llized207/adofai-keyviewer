@@ -97,7 +97,7 @@ Ctrl+F10 → [프리셋] → [편집 열기]로 DM Note의 편집 화면을 참�
 - 노트 글로우: [배경](노트 뒤에만) 또는 [키 전체](노트 색까지 밝게, DM Note와 같은 방식). DM Note 프리셋은 자동으로 [키 전체]
 - 서서히 눌리기: 키 색이 바뀌는 시간을 누를 때·뗄 때 따로 정해요 ([꾸미기] 탭). 안 정하면 CSS의 `transition` 시간을 따라가요
 - 커스텀 CSS: DM Note용 스킨(.css)을 그대로 불러와요. 폴더 버튼 → [커스텀 CSS] 또는 키를 고르고 [꾸미기] 탭. 탭마다 따로 쓸 수 있고, 키마다 클래스 이름을 적을 수 있어요 (`backdrop-filter`, 점선 테두리, 인터넷 주소의 그림은 안 돼요)
-- 캠: 캠마다 화질 고르기 (자동이면 화면이 나오는 화질을 스스로 찾아요), 화이트 밸런스(자동 / 색온도·틴트), 밝기·대비·채도·색조, 필터(흑백, 세피아, 빈티지, 선명한 색, 색 반전)
+- 캠: 캠마다 화질 고르기 (자동이면 화면이 나오는 화질을 스스로 찾아요), 캠 자체 화이트 밸런스(지원하는 캠만, 캠이 찍을 때부터 바뀌어요), 색온도·틴트(자동 맞춤), 밝기·대비·채도·색조, 필터(흑백, 세피아, 빈티지, 선명한 색, 색 반전)
 - 외곽선 추가: 키·KPS 칸·이미지·캠의 원래 외곽선 위에 외곽선을 8개까지 겹치기 (색·그라데이션·두께·바깥으로 나가는 정도를 따로)
 - KPS·AVG·MAX·Total 칸: 이름·숫자 배치(안쪽/바깥), 숫자 색, 숫자 튀는 효과. 누른 횟수는 탭마다 저장
 - 키 카운터 표시, 키마다 누른 횟수 직접 정하기 (편집 창의 카운터 탭), 내보내고 불러올 때 누른 횟수도 같이
@@ -231,7 +231,7 @@ You can also open it with Ctrl+F10 → [Preset] → [Open editor]. It runs insid
 - Note glow: behind the note only, or over the whole note so its color brightens too (the DM Note way). DM Note presets use the whole-note mode automatically
 - Press fade: set how long the key color takes to change when pressed and when released ([Decorate] tab). If not set, the CSS `transition` time is used
 - Custom CSS: load DM Note skins (.css) as they are. Folder button → [Custom CSS], or select a key and open the [Decorate] tab. It can be set per tab, and each key can have class names (`backdrop-filter`, dashed borders and images from web addresses are not supported)
-- Webcam: choose the quality per camera (Auto finds one that actually shows a picture), adjust white balance (auto, or temperature and tint), brightness, contrast, saturation and hue, and apply filters (black & white, sepia, vintage, vivid, inverted)
+- Webcam: choose the quality per camera (Auto finds one that actually shows a picture), adjust the camera's own white balance (on cameras that support it) or temperature and tint (with auto-fit), brightness, contrast, saturation and hue, and apply filters (black & white, sepia, vintage, vivid, inverted)
 - Extra outlines: stack up to 8 outlines on top of the original one on keys, stat boxes, images and cams, each with its own color or gradient, thickness and outward offset
 - KPS, AVG, MAX and Total boxes: label and number layout (inside/outside), number color, number bounce effect. Press counts are saved per tab
 - Counters on keys, with a press count you can set by hand for each key (Counter tab in the editor); exported files carry the press counts too

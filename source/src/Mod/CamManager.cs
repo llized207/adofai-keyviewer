@@ -168,6 +168,32 @@ namespace DMNoteKeyViewer
             if (live.TryGetValue(dev, out c)) { DropLast(c); c.Rounds = 0; c.RecheckAt = 0; Start(c, FirstMode(c), false); }
         }
 
+        // ── 캠 자체 화이트 밸런스 ── 캠마다 이 컴퓨터에만 저장해요
+        /// <summary>이 캠의 화이트 밸런스 (아직 모르거나 캠이 없으면 null).</summary>
+        public static CamWhite.Info White(string device)
+        {
+            string dev = Resolve(device); Cam c;
+            return Plat.Mac || dev == null || !live.TryGetValue(dev, out c) || !c.GotFrame || c.Gone ? null : CamWhite.Get(dev);
+        }
+
+        public static void SetWhite(string device, bool auto, int value)
+        {
+            string dev = Resolve(device); if (dev == null) return;
+            CamWhite.Set(dev, auto, value);
+            var l = Main.Settings.CamWhites ?? (Main.Settings.CamWhites = new List<string>());
+            l.RemoveAll(s => s == null || s.StartsWith(dev + "|", StringComparison.Ordinal)); l.Add(dev + "|" + CamWhite.Text(auto, value));
+            whiteSave = Time.unscaledTime + 1; // 끄는 동안 계속 저장하지 않게
+        }
+
+        static float whiteSave;
+        static void WhiteStarted(string dev)
+        {
+            if (Plat.Mac) return;
+            string saved = ""; var l = Main.Settings.CamWhites;
+            if (l != null) foreach (var s in l) if (s != null && s.StartsWith(dev + "|", StringComparison.Ordinal)) saved = s.Substring(dev.Length + 1);
+            CamWhite.Log = Main.Log; CamWhite.Started(dev, saved);
+        }
+
         static bool Fixed(Cam c, out int mode)
         {
             return int.TryParse(Quality(c.Dev), out mode) && mode >= 0 && mode < Modes.Length;
@@ -232,7 +258,7 @@ namespace DMNoteKeyViewer
                 }
                 return Last(c);
             }
-            if (!c.GotFrame) { c.GotFrame = true; c.FirstFrameAt = Time.unscaledTime; Main.Log("캠 영상 받음: " + dev + " " + t.width + "x" + t.height); }
+            if (!c.GotFrame) { c.GotFrame = true; c.FirstFrameAt = Time.unscaledTime; WhiteStarted(dev); Main.Log("캠 영상 받음: " + dev + " " + t.width + "x" + t.height); }
             if (!c.Watch.Fed && Last(c) != null) return Last(c); // 새로 켠 캠의 첫 장면이 올 때까지
             return t; // 편집 창도 게임 화면과 똑같이 실시간 (프레임 그대로)
         }
@@ -241,6 +267,7 @@ namespace DMNoteKeyViewer
         public static void Tick(bool editorOpen)
         {
             CamFilter.Tick();
+            if (whiteSave > 0 && Time.unscaledTime > whiteSave) { whiteSave = 0; Main.SaveSettings(); }
             if (live.Count == 0) return;
             float now = Time.unscaledTime;
             // 첫 장면 1.5초 뒤 한 번: 검은 화면이면 다른 방식으로 다시 켜기
