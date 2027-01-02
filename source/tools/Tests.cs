@@ -1208,6 +1208,13 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
         var bkz5=Bk("\"paintFollow\":false,\"backgroundColor\":\"#00ff00\",\"extraBorders\":[{\"width\":4,\"out\":0,\"color\":\"#ffffff\"}]"); Cw("따라가기 끄면 상자대로 "+At1(bkz5,52.5f,40),At1(bkz5,52.5f,40)=="#00FF00/1"&&At1(bkz5,2,2)=="#FFFFFF/1"&&At1(bkz5,30,40).EndsWith("/0"));
         var bkz4=Bk("\"backgroundColor\":\"#00ff00\",\"shadow\":{\"enabled\":true,\"color\":\"#000000\",\"offsetX\":0,\"offsetY\":4,\"blur\":6}"); Cw("구멍 속에 그림자 없음 "+At1(bkz4,30,24),At1(bkz4,30,24).EndsWith("/0")); Cw("바깥 그림자는 있음",!At1(bkz4,60,83).EndsWith("/0"));
     }
+    {
+        // 투명으로 끝나는 그라데이션 배경을 지운 뒤 단색으로: 줄이나 얼룩이 안 남게
+        Action<string,bool> Cg=(ng,bg1)=>{ if(!bg1){ fail++; Console.WriteLine("실패 그라데이션 바탕: "+ng); } };
+        int gw1=100,gh1=60; var fg=new byte[gw1*gh1*4]; var fw=new byte[fg.Length]; for(int i=0;i<fg.Length;i+=4){ int y=i/4/gw1; fg[i]=fg[i+1]=fg[i+2]=255; fg[i+3]=(byte)(65*(gh1-1-y)/(gh1-1)); if(fg[i+3]==0) fg[i]=fg[i+1]=fg[i+2]=0; fw[i]=fw[i+1]=fw[i+2]=fw[i+3]=255; }
+        var ng1=(byte[])fg.Clone(); for(int y=0;y<gh1;y++)for(int x=0;x<gw1;x++) if(x+y>100) for(int q1=0;q1<4;q1++) ng1[(y*gw1+x)*4+q1]=0;
+        foreach(var wasg in new[]{fg,KeyPaint.Guess(ng1,fw,gw1,gh1,false)}){ var wg=PaintWork.Split(wasg,ng1,gw1,gh1,null); var red=new byte[fg.Length]; for(int i=0;i<red.Length;i+=4){red[i]=255;red[i+3]=255;} var jg=wg.Join(red); int badg=0; for(int y=0;y<gh1;y++)for(int x=0;x<gw1;x++) if(jg[(y*gw1+x)*4+3]!=(x+y>100?0:255)) badg++; Cg("단색 빨강 "+badg,badg<=12); Cg("안 뿌염",wg.Hazy()<0.01f); }
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

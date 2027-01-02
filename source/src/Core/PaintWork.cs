@@ -62,6 +62,9 @@ namespace DMNoteKeyViewer.Core
         public byte[] CutPng() { var p = new byte[W * H * 4]; for (int i = 0; i < Cut.Length; i++) { p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = Cut[i]; p[i * 4 + 3] = 255; } return new PaintDoc(W, H, p).Encode(0, 0, W, H); }
         public byte[] OverPng() { return new PaintDoc(W, H, (byte[])Over.Clone()).Encode(0, 0, W, H); }
 
+        /// <summary>절반쯤만 가려진 데가 얼마나 되는지 (0~1). 바탕을 잘못 짐작해서 나눈 그림을 알아볼 때 써요.</summary>
+        public float Hazy() { int n = 0; foreach (byte c in Cut) if (c > 6 && c < 249) n++; return n / (float)Math.Max(1, Cut.Length); }
+
         /// <summary>완전히 지운 곳이 있는지 (조금이라도 있으면 외곽선·그림자가 그 모양을 따라가요).</summary>
         public bool Holes()
         {
@@ -81,10 +84,10 @@ namespace DMNoteKeyViewer.Core
         /// </summary>
         public static PaintWork Split(byte[] was, byte[] now, int w, int h, PaintWork prev)
         {
-            var r = new PaintWork(w, h); const int R = 2;
+            var r = new PaintWork(w, h); const int R = 2; var keep = new float[w * h]; var add = new float[w * h * 4]; var known = new bool[w * h];
             Work.Rows(h, w * 20, (y0, y1) =>
             {
-                float[] a = new float[4], b = new float[4], c = new float[4], e = new float[4], d = new float[4], best = new float[4], o = new float[4];
+                float[] a = new float[4], b = new float[4], e = new float[4], d = new float[4], best = new float[4], o = new float[4];
                 for (int y = y0; y < y1; y++)
                     for (int x = 0; x < w; x++)
                     {
@@ -118,14 +121,34 @@ namespace DMNoteKeyViewer.Core
                             for (int j = 0; j < 3; j++) { float v = b[j] - a[j] * m; o[j] = Math.Max(0, Math.Min(o[3], v)); bad = Math.Max(bad, Math.Abs(v - o[j])); }
                             if (bad > 0.012f) { m = 0; for (int j = 0; j < 4; j++) o[j] = b[j]; }
                         }
-                        if (prev != null)
-                        {
-                            Pre(prev.Over, i, c); for (int j = 0; j < 4; j++) o[j] += c[j] * m; m *= 1 - prev.Cut[q] / 255f;
-                        }
-                        r.Cut[q] = B(1 - m); Put(r.Over, i, o[0], o[1], o[2], o[3]);
+                        keep[q] = m; add[i] = o[0]; add[i + 1] = o[1]; add[i + 2] = o[2]; add[i + 3] = o[3]; known[q] = was[i + 3] > 2 || now[i + 3] > 2;
                     }
             });
+            Spread(keep, add, known, w, h);
+            var t4 = new float[4];
+            for (int q = 0, i = 0; q < keep.Length; q++, i += 4)
+            {
+                float m = keep[q]; if (prev != null) { Pre(prev.Over, i, t4); for (int j = 0; j < 4; j++) add[i + j] += t4[j] * m; m *= 1 - prev.Cut[q] / 255f; }
+                r.Cut[q] = B(1 - m); Put(r.Over, i, add[i], add[i + 1], add[i + 2], add[i + 3]);
+            }
             return r;
+        }
+
+        /// <summary>바탕이 원래 투명한 데(그라데이션 끝 등)는 지웠는지 픽셀로는 알 수 없어서, 가까운 데를 따라가요.</summary>
+        static void Spread(float[] keep, float[] add, bool[] known, int w, int h)
+        {
+            var todo = new Queue<int>(); int n = 0; for (int q = 0; q < known.Length; q++) if (known[q]) n++; if (n == 0 || n == known.Length) return;
+            for (int q = 0; q < known.Length; q++)
+                if (known[q]) { int x = q % w; if (x > 0 && !known[q - 1] || x < w - 1 && !known[q + 1] || q >= w && !known[q - w] || q + w < known.Length && !known[q + w]) todo.Enqueue(q); }
+            while (todo.Count > 0)
+            {
+                int q = todo.Dequeue(), x = q % w; float m = Math.Min(1, keep[q] + add[q * 4 + 3]);
+                for (int s = 0; s < 4; s++)
+                {
+                    if (s == 0 && x == 0 || s == 1 && x == w - 1) continue; int z = s == 0 ? q - 1 : s == 1 ? q + 1 : s == 2 ? q - w : q + w;
+                    if (z < 0 || z >= known.Length || known[z]) continue; known[z] = true; keep[z] = m; for (int j = 0; j < 4; j++) add[z * 4 + j] = 0; todo.Enqueue(z);
+                }
+            }
         }
 
         /// <summary>그 위에 그림 한 장을 더 얹어요 (위쪽 레이어).</summary>

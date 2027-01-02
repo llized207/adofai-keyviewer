@@ -276,7 +276,7 @@ namespace DMNoteKeyViewer
                 if (l.Visible && l.Opacity > 0) all.Lay(l.Doc.Px, l.Opacity);
             }
             string cut = ov.AddImage(all.CutPng(), "png", true), over = ov.AddImage(all.OverPng(), "png", true); bool same = work != null && bas.Visible && bas.Opacity >= 1 && st.Layers.Count - 1 - ti.Count == at;
-            var d = new Dictionary<string, object> { { "source", J.Str(el, ImgRefKey(act)) }, { "cut", cut }, { "over", over }, { "text", kept || blank }, { "base", (double)at }, { "texts", ti } };
+            var d = new Dictionary<string, object> { { "v", 2.0 }, { "source", J.Str(el, ImgRefKey(act)) }, { "cut", cut }, { "over", over }, { "text", kept || blank }, { "base", (double)at }, { "texts", ti } };
             if (work != null) { d["baseCut"] = same ? cut : ov.AddImage(work.CutPng(), "png", true); d["baseOver"] = same ? over : ov.AddImage(work.OverPng(), "png", true); }
             el[PaintWork.Name(act)] = d; return true;
         }
@@ -286,21 +286,36 @@ namespace DMNoteKeyViewer
         /// <summary>4.25~4.28에서 그린 키: 그림 한 장뿐이라 배경색이 안 먹었어요. 지금 설정으로 그린 바탕과 견줘서 나눠 둬요 (보이는 건 그대로).</summary>
         void UpgradeLook(Dictionary<string, object> el, bool act)
         {
-            string rf = J.Str(el, ImgRefKey(act)), done; if (string.IsNullOrEmpty(rf) || J.Str(el, KeyPaint.Mark(act)) != rf || PaintWork.Has(el, act) || J.Str(el, "imageMode") == "overlay") return;
+            string rf = J.Str(el, ImgRefKey(act)), done; if (string.IsNullOrEmpty(rf) || J.Str(el, KeyPaint.Mark(act)) != rf || J.Str(el, "imageMode") == "overlay" || PaintWork.Has(el, act) && J.Num(J.Obj(el, PaintWork.Name(act)), "v", 1) >= 2) return;
             string id = (act ? "1" : "0") + rf; if (upgraded.TryGetValue(el, out done) && done.Contains(id)) return;
             var sc = ov.CurrentScene; var label = new List<DrawCmd>(); var f = sc != null ? sc.LookOf(el, act, label, true) : null; if (f == null) return; // 장면이 준비되면 다시
             upgraded.Remove(el); upgraded.Add(el, done + id);
             try
             {
+                if (PaintWork.Has(el, act))
+                {
+                    var bad = ReadWork(J.Str(J.Obj(el, PaintWork.Name(act)), "cut"), J.Str(J.Obj(el, PaintWork.Name(act)), "over")); if (bad != null && bad.Hazy() < 0.1f) return; // 4.29.0이 배경을 잘못 짐작한 것만 다시
+                }
                 var pl = J.Obj(el, KeyLayers(act)); var res = ov.CurrentPreset.ResolveImage(rf); var one = res != null ? Png.Decode(res.Data) : null; if (one == null) return;
                 PaintStack st = pl != null && J.Str(pl, "source") == rf && J.Arr(pl, "layers") != null ? ReadLayers(J.Arr(pl, "layers"), one.W, one.H) : null;
                 if (st == null) { st = new PaintStack(one.W, one.H); st.Load(new PaintLayer { Doc = new PaintDoc(one.W, one.H, one.Rgba), Name = Loc.T("키 바탕") }); }
                 float w = Mathf.Max(1, J.Num(el, "width", 60)), h = Mathf.Max(1, J.Num(el, "height", 60)), k = one.W / w; var now = st.Layers[0].Doc.Px;
                 var was = FaceAt(f, w, h, one.W, one.H); float diff = KeyPaint.Changed(was, now);
-                if (diff > 0.4f)
+                if (diff > 0.1f)
                 {
-                    // 그린 뒤에 배경색을 바꿔 봤던 키: 그림에 제일 많이 남은 색을 그때의 배경으로 봐요
-                    var g = (FaceStyle)f.Copy(); g.Background = Paint.Of(KeyPaint.Common(now)); var alt = FaceAt(g, w, h, one.W, one.H); if (KeyPaint.Changed(alt, now) < diff) was = alt;
+                    // 그린 뒤에 배경색을 바꿔 봤던 키: 그림에 남은 색들로 그때의 배경을 찾아요 (단색, 가로·세로 그라데이션, 다른 키의 배경)
+                    Action<byte[]> tryOne = alt => { float q = KeyPaint.Changed(alt, now); if (q < diff - 0.02f) { diff = q; was = alt; } };
+                    Action<Paint> tryBg = bg => { var g = (FaceStyle)f.Copy(); g.Background = bg; tryOne(FaceAt(g, w, h, one.W, one.H)); };
+                    tryBg(Paint.Of(KeyPaint.Common(now)));
+                    var full = (FaceStyle)f.Copy(); full.Background = Paint.Of(RGBA.White); full.Border = null; full.Css = null; full.Opacity = 1; var shape = FaceAt(full, w, h, one.W, one.H);
+                    tryOne(KeyPaint.Guess(now, shape, one.W, one.H, false)); tryOne(KeyPaint.Guess(now, shape, one.W, one.H, true));
+                    var seen = new HashSet<string>();
+                    foreach (int kind in new[] { 0, 1 })
+                    {
+                        var others = ElemList(kind); if (others == null) continue;
+                        foreach (var x in others) { if (seen.Count > 20 || diff < 0.1f) break; var d = x as Dictionary<string, object>; if (d == null || d == el || !seen.Add(Json.Write(J.Raw(d, "backgroundGradient")) + J.Str(d, "backgroundColor"))) continue; var bg = Paint.FromFields(d, "backgroundColor", "backgroundGradient"); if (bg != null) tryBg(bg); }
+                    }
+                    if (diff > 0.6f) { el.Remove(PaintWork.Name(act)); return; } // 못 찾았으면 섞지 말고 그린 그림 그대로
                 }
                 FontLib.SetupText(); var texts = new List<PaintLayer>(); int n = label.Count; bool kept = n > 0 && st.Layers.Count > n;
                 for (int i = 0; i < n && kept; i++)

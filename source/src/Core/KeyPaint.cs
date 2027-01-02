@@ -37,6 +37,19 @@ namespace DMNoteKeyViewer.Core
             return n / (float)Math.Max(1, a.Length / 4);
         }
 
+        /// <summary>그린 그림에서 원래 바탕을 짐작해요: 줄(가로 또는 세로)마다 제일 많은 색. shape = 꽉 찬 바탕 (모서리 모양). 그라데이션 배경도 찾아요.</summary>
+        public static byte[] Guess(byte[] p, byte[] shape, int w, int h, bool columns)
+        {
+            var o = new byte[p.Length]; int lines = columns ? w : h, len = columns ? h : w; var c = new Dictionary<int, int>();
+            for (int l = 0; l < lines; l++)
+            {
+                c.Clear(); int top = 0, best = 0;
+                for (int k = 0; k < len; k++) { int i = (columns ? k * w + l : l * w + k) * 4; if (p[i + 3] == 0) continue; int v = p[i] | p[i + 1] << 8 | p[i + 2] << 16 | p[i + 3] << 24, n; c.TryGetValue(v, out n); c[v] = ++n; if (n > top) { top = n; best = v; } }
+                for (int k = 0; k < len; k++) { int i = (columns ? k * w + l : l * w + k) * 4; o[i] = (byte)best; o[i + 1] = (byte)(best >> 8); o[i + 2] = (byte)(best >> 16); o[i + 3] = (byte)(((best >> 24) & 255) * shape[i + 3] / 255); }
+            }
+            return o;
+        }
+
         /// <summary>제일 많이 쓰인 색.</summary>
         public static RGBA Common(byte[] p)
         {
