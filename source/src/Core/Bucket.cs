@@ -8,6 +8,18 @@ namespace DMNoteKeyViewer.Core
     /// <summary>페인트 통: 누른 곳과 비슷한 색으로 이어진 곳을 한 번에 채워요.</summary>
     public static class Bucket
     {
+        /// <summary>투명도는 그대로 두고 색만 한 가지로. op = 진하기. 바뀐 게 없으면 null.</summary>
+        public static byte[] Solid(byte[] px, RGBA c, float op)
+        {
+            var o = (byte[])px.Clone(); bool any = false; var t = new[] { c.R * 255, c.G * 255, c.B * 255 };
+            for (int i = 0; i < o.Length; i += 4)
+            {
+                if (o[i + 3] == 0) continue;
+                for (int k = 0; k < 3; k++) { byte v = (byte)(o[i + k] + (t[k] - o[i + k]) * op + 0.5f); if (v != o[i + k]) { o[i + k] = v; any = true; } }
+            }
+            return any ? o : null;
+        }
+
         /// <summary>누른 색과의 차이 (투명도를 곱한 색끼리: 투명한 곳은 색이 뭐든 같아요). 같은 색이 이어지면 다시 계산 안 해요.</summary>
         sealed class Near
         {

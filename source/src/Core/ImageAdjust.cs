@@ -19,9 +19,10 @@ namespace DMNoteKeyViewer.Core
         public float OutlineW;                                 // px (보이는 이미지 기준, 바깥쪽으로)
         public RGBA OutlineColor = RGBA.White;
         public Gradient OutlineGradient;                       // 있으면 단색 대신
+        public Paint Fill; public float FillAmount = 1;         // 한 색으로 채우기 (투명한 데는 그대로) / 진하기
         public ShadowSpec Shadow;                              // 그림 모양 그대로의 그림자 (imageShadow). 외곽선까지 포함한 모양이에요
         public ExtraLine[] Lines = new ExtraLine[0];           // 원래 외곽선 위에 겹치는 외곽선들
-        string outlineKey = "", shadowKey = "", linesKey = "";
+        string fillKey = "", outlineKey = "", shadowKey = "", linesKey = "";
 
         public static ImageAdjust Parse(Dictionary<string, object> el)
         {
@@ -43,6 +44,11 @@ namespace DMNoteKeyViewer.Core
                 var g = Gradient.Parse(J.Raw(el, "imageOutlineGradient"));
                 if (g != null && g.Stops.Count >= 2) a.OutlineGradient = g;
                 a.outlineKey = PaintKey(a.OutlineColor, a.OutlineGradient);
+            }
+            if (J.Bool(el, "imageFillOn", false))
+            {
+                a.Fill = Paint.FromFields(el, "imageFill", "imageFillGradient") ?? Paint.Of(RGBA.White); a.FillAmount = Math.Min(1, Pct(el, "imageFillAmount"));
+                if (a.FillAmount <= 0) a.Fill = null; else a.fillKey = "|fill" + a.FillAmount.ToString(CultureInfo.InvariantCulture) + "," + PaintKey(a.Fill.Solid, a.Fill.Grad);
             }
             a.Lines = ExtraLine.Parse(J.Raw(el, ExtraLine.Name));
             foreach (var l in a.Lines) a.linesKey += string.Format(CultureInfo.InvariantCulture, "+{0:0.##},{1:0.##},{2}", l.Width, l.Out, PaintKey(l.Paint.Solid, l.Paint.Grad));
@@ -178,17 +184,17 @@ namespace DMNoteKeyViewer.Core
         bool ColorChanged { get { return Brightness != 1 || Contrast != 1 || Saturation != 1 || Hue % 360 != 0; } }
 
         /// <summary>텍스처를 다시 구워야 하는 설정인가 (투명도는 빼요).</summary>
-        public bool Bakes { get { return Radius > 0 || FlipX || FlipY || ColorChanged; } }
+        public bool Bakes { get { return Radius > 0 || FlipX || FlipY || ColorChanged || Fill != null; } }
 
         /// <summary>캐시 키 뒤에 붙일 글자. radiusTex = 텍스처 픽셀로 바꾼 라운딩.</summary>
         public string Key(float radiusTex)
         {
             if (!Bakes) return "";
             return string.Format(CultureInfo.InvariantCulture, "|adj{0:0.##},{1},{2},{3},{4},{5}{6}",
-                radiusTex, Brightness, Contrast, Saturation, Hue, FlipX ? "x" : "", FlipY ? "y" : "");
+                radiusTex, Brightness, Contrast, Saturation, Hue, FlipX ? "x" : "", FlipY ? "y" : "") + fillKey;
         }
 
-        /// <summary>premultiplied 캔버스를 그 자리에서 고쳐요. 순서: 반전 → 색 (CSS filter와 같은 식) → 라운딩.</summary>
+        /// <summary>premultiplied 캔버스를 그 자리에서 고쳐요. 순서: 반전 → 색 (CSS filter와 같은 식) → 한 색으로 채우기 → 라운딩.</summary>
         public void Apply(Canvas c, float radiusTex)
         {
             int w = c.W, h = c.H;
@@ -231,6 +237,18 @@ namespace DMNoteKeyViewer.Core
                     }
                     p[i] = r * a; p[i + 1] = g * a; p[i + 2] = b * a;
                 }
+            }
+
+            if (Fill != null)
+            {
+                var one = Fill.At(0, 0, w, h); // 그라데이션 각도 계산도 미리
+                for (int y = 0, i = 0; y < h; y++)
+                    for (int x = 0; x < w; x++, i += 4)
+                    {
+                        float a = p[i + 3]; if (a <= 1e-5f) continue;
+                        var t = Fill.Grad != null ? Fill.At(x + 0.5f, y + 0.5f, w, h) : one; float k = 1 - t.A * FillAmount; a *= FillAmount;
+                        p[i] = p[i] * k + t.R * a; p[i + 1] = p[i + 1] * k + t.G * a; p[i + 2] = p[i + 2] * k + t.B * a;
+                    }
             }
 
             float radius = Math.Min(radiusTex, Math.Min(w, h) / 2f);

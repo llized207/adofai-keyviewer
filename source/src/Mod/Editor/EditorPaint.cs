@@ -613,6 +613,7 @@ namespace DMNoteKeyViewer
                 PSlide(e, "fo", "불투명도", x, ref y, w, ref fillOpacity, 0.05f, 1, false, "%");
                 NukToggle(x, ref y, w, "이어진 곳만", ref fillJoined);
                 if (paint.Layers.Count > 1) NukToggle(x, ref y, w, "다른 레이어 선도 보기", ref fillSee);
+                y += 4; if (PBtn(x, y, w, 28, "그림 전체를 이 색으로", false, !paint.Busy)) FillWhole();
                 return;
             }
             if (ptool == PT.Scratch) { ScratchPanel(e, x, y, w); return; }
@@ -745,6 +746,18 @@ namespace DMNoteKeyViewer
             Palette.Remember("#" + ColorUtility.ToHtmlStringRGB(c), false);
             if (!did) return;
             if (was != null) Toast(was.IsText ? "텍스트가 그림으로 바뀌었어요. 텍스트로 되돌리려면 Ctrl+Z" : "도형이 그림으로 바뀌었어요. 도형으로 되돌리려면 Ctrl+Z");
+        }
+
+        /// <summary>고른 레이어의 그림을 모양은 그대로 두고 한 색으로 (투명한 데는 안 칠해요).</summary>
+        void FillWhole()
+        {
+            if (paint.Busy || !LayerOn()) return;
+            var c = Color.HSVToRGB(pHue, pSat, pVal); var ink = new RGBA(c.r, c.g, c.b, 1); float op = fillOpacity; var was = paint.Cur.Shape;
+            var px = Bucket.Solid(paint.Cur.Doc.Px, ink, op); bool did = px != null && paint.SetPixels(px);
+            int others = AllFrames(s => { var q = Bucket.Solid(s.Cur.Doc.Px, ink, op); if (q != null) s.SetPixels(q); });
+            if (!did && others == 0) { if (px == null) Toast("고른 레이어에 그림이 없거나 이미 그 색이에요"); return; }
+            Palette.Remember("#" + ColorUtility.ToHtmlStringRGB(c), false);
+            if (did && was != null) Toast(was.IsText ? "텍스트가 그림으로 바뀌었어요. 텍스트로 되돌리려면 Ctrl+Z" : "도형이 그림으로 바뀌었어요. 도형으로 되돌리려면 Ctrl+Z");
         }
 
         void AllLayersRow(float x, float y, float w, ref bool on)

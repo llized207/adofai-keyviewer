@@ -948,7 +948,15 @@ namespace DMNoteKeyViewer
             c.Rows.Add(Tog("좌우 반전", "imageFlipX", false, el));
             c.Rows.Add(Tog("상하 반전", "imageFlipY", false, el));
             cards.Add(c);
-            if (text) return; // 텍스트는 외곽선이 위에 있어요
+            if (text) return; // 텍스트는 색·외곽선이 위에 있어요
+            var fl = new CardDef();
+            fl.Rows.Add(Tog("한 색으로 채우기", "imageFillOn", false, el));
+            if (J.Bool(el, "imageFillOn", false))
+            {
+                fl.Rows.Add(new Row { Kind = RK.ColorRow, Label = "채울 색", Overlay = true, Acc = _ => new CAcc(el, "imageFill", "imageFillGradient", RGBA.White, null, null, null) });
+                fl.Rows.Add(Num("ifil", "색 진하기", "imageFillAmount", 100, "%", el, 0, 100));
+            }
+            cards.Add(fl);
             // 그림 모양을 따라가는 외곽선
             var o = new CardDef();
             o.Rows.Add(Num("iolw", "외곽선 두께", "imageOutlineWidth", 0, "px", el, 0, 100));

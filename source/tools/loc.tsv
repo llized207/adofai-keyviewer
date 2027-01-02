@@ -1138,3 +1138,7 @@ Shift+끌기: 가로·세로·대각선	Shift+drag: horizontal, vertical, diagon
 키 글자는 여기엔 안 보여요. 적용하면 그대로 나와요	Key text is hidden here. It comes back as it was when you apply	这里不显示按键文字，应用后会照常显示	キーの文字はここには出ません。適用すると元どおり表示されます
 뒷배경	Behind the key	按键后面	キーの後ろ
 뒷배경은 보기만 돼요. 그림에는 안 들어가요	This layer is only for viewing. It is not added to your drawing	这一层仅供参考，不会加入图画	このレイヤーは見るだけで、絵には入りません
+한 색으로 채우기	Fill with one color	用单色填充	一色で塗りつぶす
+채울 색	Fill color	填充颜色	塗る色
+그림 전체를 이 색으로	Recolor whole picture	整幅图填成此色	絵全体をこの色に
+고른 레이어에 그림이 없거나 이미 그 색이에요	The selected layer is empty or already that color	所选图层没有图画或已是该颜色	選んだレイヤーに絵がないか、すでにその色です

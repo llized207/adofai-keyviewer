@@ -81,6 +81,7 @@ Ctrl+F10 → [프리셋] → [편집 열기]로 DM Note의 편집 화면을 참�
 - 그림판: 펜, 스크래치 붓, 페인트, 픽셀 찍기, 지우개, 도형, 텍스트, 흐림, 모자이크, 누끼 따기, 자르기, 부분 선택(옮기기·크기·회전·다른 레이어로), 이미지 불러오기, 레이어, 배경 색·이미지, PNG 파일로 저장. 붓의 또렷함이 100%면 가장자리가 흐려지지 않고 픽셀 단위로 칠해져요
 - 일자로 그리기: 모든 붓에서 켤 수 있어요. Shift를 누르면 가로·세로·대각선에 딱 맞아요
 - 키 그림 그리기: 이미지가 없는 키도 지금 모습 그대로 열어서 지우고, 그리고, 사진을 넣을 수 있어요. 눌렀을 때 모습에도 같이 들어가요. KPS·Total 같은 통계 칸도 돼요 (숫자는 그대로 움직여요). 그린 뒤에도 배경색·글자색을 바꿀 수 있고, 추가한 외곽선은 지운 모양을 따라가요 (끌 수 있어요). 키 뒤에 있는 그림이 [뒷배경] 레이어로 보여서 모양을 맞춰 그릴 수 있어요
+- 이미지 한 색으로 채우기: 모양은 그대로 두고 단색이나 그라데이션으로 칠해요 (이미지 설정에서 켜고 끄기, 그림판의 페인트 도구에서도)
 - 키 글자 줄 바꾸기: [텍스트] 칸에서 Shift+Enter
 - GIF 장면 편집: 모든 장면을 보면서 하나씩, 또는 한꺼번에 고치고 다시 움직이는 이미지로 쓰거나 GIF 파일로 저장 (재생, 복제, 삭제, 순서, 보이는 시간)
 - 이미 있는 이미지 밖으로 더 그리면 적용할 때 상자도 같이 커지기 (돌려 놓은 이미지도)
@@ -214,6 +215,7 @@ You can also open it with Ctrl+F10 → [Preset] → [Open editor]. It runs insid
 - Paint editor: pen, scratch brush, fill, pixel drawing, eraser, shapes, text, blur, mosaic, background removal, cutting, partial selection (move, resize, rotate, send to another layer), importing images, layers, backdrop color or image
 - Straight line: available for every brush. Hold Shift to snap to horizontal, vertical or diagonal
 - Draw key image: keys without an image open with their current look, so you can erase, draw and add photos. The pressed look gets the same edits. Works on KPS / Total boxes too (the number stays live). You can still change the background and text colors afterwards, and added outlines follow the erased shape (can be turned off). Whatever is behind the key is shown as a view-only layer
+- Fill an image with one color: keeps the shape and paints it in a solid color or gradient (toggle in image settings, or from the paint bucket in the paint editor)
 - Line break in key text: Shift+Enter in the [Text] field
 - Painting: save the picture as a PNG file, and brushes at 100% hardness paint whole pixels with no soft edge
 - GIF frame editing: see every frame, edit them one by one or all at once, then use the result as an animated image again or save it as a GIF file (play, duplicate, delete, reorder, change duration)

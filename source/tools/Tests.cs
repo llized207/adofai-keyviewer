@@ -1221,6 +1221,15 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
             var sq9=new Scene(pq,"t",1f,new CvGfx(),new BakeCache()); sq9.PressVisible=true; sq9.Stats.Total=cnt; var lq=new List<DrawCmd>(); sq9.BuildCommands(1,lq); var dq=lq.Last(qz=>qz.Kind==CmdKind.Text); return new[]{dq.X,dq.X+dq.W,dq.Text.Length}; };
           var p1q=Pq(0); var p2q=Pq(21934); int sd=alq=="right"?0:1; if(p2q[2]!=5||Math.Abs(p1q[sd]-p2q[sd])>0.01f){ fail++; Console.WriteLine("실패 숫자 늘어남 "+alq+" "+string.Join(",",p1q)+" / "+string.Join(",",p2q)); } }
     }
+    // ── 이미지 한 색으로 채우기 ──
+    {
+        Action<string,bool> Cf=(nf,bf)=>{ if(!bf){ fail++; Console.WriteLine("실패 한 색: "+nf); } };
+        Func<string,Canvas> Af=ex=>{ var af=ImageAdjust.Parse((Dictionary<string,object>)Json.Parse("{"+ex+"}")); var cf1=new Canvas(3,1); cf1.Set(0,0,PRGBA.From(new RGBA(0.1f,0.8f,0.3f,1))); cf1.Set(1,0,PRGBA.From(new RGBA(0.9f,0.1f,0.3f,0.5f))); if(af.Bakes) af.Apply(cf1,0); return cf1; };
+        var f1c=Af("\"imageFillOn\":true,\"imageFill\":\"#ff0000\""); var h1c=f1c.At(0,0).ToStraight(); var h2c=f1c.At(1,0).ToStraight(); Cf("색",Css.ToHex(h1c)=="#FF0000"&&h1c.A==1); Cf("반투명은 그대로",Math.Abs(h2c.A-0.5f)<0.001f&&h2c.R>0.99f&&h2c.G<0.01f); Cf("투명한 데",f1c.At(2,0).A==0);
+        var f3c=Af("\"imageFillOn\":true,\"imageFill\":\"#ff0000\",\"imageFillAmount\":50").At(0,0); Cf("진하기 "+f3c.R+" "+f3c.G,Math.Abs(f3c.R-0.55f)<0.01f&&Math.Abs(f3c.G-0.4f)<0.01f); Cf("꺼 두면 그대로",Math.Abs(Af("\"imageFill\":\"#ff0000\"").At(0,0).G-0.8f)<0.001f);
+        Func<string,string> Kf=ex=>ImageAdjust.Parse((Dictionary<string,object>)Json.Parse("{\"imageFillOn\":true,"+ex+"}")).Key(0); Cf("색마다 따로 구움",Kf("\"imageFill\":\"#ff0000\"")!=Kf("\"imageFill\":\"#00ff00\""));
+        var sd1=Bucket.Solid(new byte[]{10,20,30,128, 5,5,5,0},new RGBA(1,0,0,1),1); Cf("그림판",sd1[0]==255&&sd1[1]==0&&sd1[3]==128&&sd1[4]==5&&sd1[7]==0&&Bucket.Solid(sd1,new RGBA(1,0,0,1),1)==null);
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }
