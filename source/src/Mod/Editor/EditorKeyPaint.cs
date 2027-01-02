@@ -124,12 +124,11 @@ namespace DMNoteKeyViewer
             if (act && !from) Toast("기본 모습에서 시작해요. 눌렸을 때 모습으로 고쳐 주세요");
         }
 
-        // ── 키 면에서 시작한 그림 ── 지금 모습(바탕·글자)을 레이어로 열고, 저장할 땐 고친 것만 나눠 둬서 배경색 같은 설정이 계속 돼요
+        // ── 키 면에서 시작한 그림 ── 바탕을 레이어로 열고 (글자는 키가 계속 써요), 저장할 땐 고친 것만 나눠 둬서 배경색 같은 설정이 계속 돼요
         PaintStack lookFor;                 // 키 면에서 시작한 그림판 (다른 걸 열면 저절로 무효)
-        PaintLayer lookBase; byte[] lookPx; PaintWork lookPrev; float lookK; bool lookBlank; // 바탕 레이어, 열었을 때 픽셀, 그때까지 고친 것, 글자가 원래 없는 키
-        readonly List<KeyValuePair<PaintLayer, PaintShape>> lookText = new List<KeyValuePair<PaintLayer, PaintShape>>();
+        PaintLayer lookBase; byte[] lookPx; PaintWork lookPrev; float lookK; bool lookLive; // 바탕 레이어, 열었을 때 픽셀, 그때까지 고친 것, 글자를 키가 쓰는지
 
-        /// <summary>키의 지금 모습: 바탕 레이어 + 글자 레이어 (줄마다 하나). 바탕에 그린 것은 빼고예요.</summary>
+        /// <summary>키 바탕 레이어 (바탕에 그린 것은 빼고). show = 글자가 보이는 키인지.</summary>
         PaintStack LookStack(Dictionary<string, object> el, bool act, float k) { bool show; return LookStack(el, act, k, out show); }
         PaintStack LookStack(Dictionary<string, object> el, bool act, float k, out bool show)
         {
@@ -137,7 +136,6 @@ namespace DMNoteKeyViewer
             float w = Mathf.Max(1, J.Num(el, "width", 60)), h = Mathf.Max(1, J.Num(el, "height", 60)); int pw = Mathf.Max(1, Mathf.RoundToInt(w * k)), ph = Mathf.Max(1, Mathf.RoundToInt(h * k));
             FontLib.SetupText(); var st = new PaintStack(pw, ph); var px = KeyPaint.Face(f, w, h, pw, ph);
             st.Load(new PaintLayer { Doc = new PaintDoc(pw, ph, px, (byte[])px.Clone()), Name = Loc.T("키 바탕") });
-            AddLabels(st, label, k);
             return st;
         }
 
@@ -146,13 +144,19 @@ namespace DMNoteKeyViewer
             int n = 0; foreach (var c in label) { var s = KeyPaint.Text(c, k); var d = new PaintDoc(st.W, st.H, null); d.Render(null, s); st.Load(new PaintLayer { Doc = d, Name = Loc.T("텍스트") + " " + ++n, Shape = s }); }
         }
 
-        /// <summary>그림판에 넣고, 저장할 때 견줄 것을 적어 둬요. texts = 글자 레이어 수 (맨 위에 있어요).</summary>
-        void BeginLook(PaintStack st, Dictionary<string, object> el, bool act, PaintLayer bas, PaintWork prev, int texts, bool blank, float k)
+        /// <summary>키 글자만 있는 그림.</summary>
+        PaintStack TextStack(Dictionary<string, object> el, bool act, int w, int h, float k)
+        {
+            var label = new List<DrawCmd>(); if (ov.CurrentScene == null || ov.CurrentScene.LookOf(el, act, label, true) == null || label.Count == 0) return null;
+            FontLib.SetupText(); var t = new PaintStack(w, h); AddLabels(t, label, k); return t;
+        }
+
+        /// <summary>그림판에 넣고, 저장할 때 견줄 것을 적어 둬요. live = 글자를 키가 계속 써요.</summary>
+        void BeginLook(PaintStack st, Dictionary<string, object> el, bool act, PaintLayer bas, PaintWork prev, bool live, float k)
         {
             StartPaint(st, el, -1, 1); st.Active = Math.Max(0, st.Layers.IndexOf(bas)); paintKey = act ? 1 : 0; ptool = PT.Pen;
-            lookFor = st; lookBase = bas; lookPx = bas != null ? (byte[])bas.Doc.Px.Clone() : null; lookPrev = prev; lookK = k; lookBlank = blank; lookText.Clear();
-            for (int i = st.Layers.Count - texts; i < st.Layers.Count; i++) lookText.Add(new KeyValuePair<PaintLayer, PaintShape>(st.Layers[i], st.Layers[i].Shape));
-            if (IsStatEl(el) && J.Bool(J.Obj(el, "counter") ?? el, "enabled", true)) Toast("숫자는 계속 바뀌어서 여기엔 안 보여요. 저장하면 원래 자리에 그대로 나와요");
+            lookFor = st; lookBase = bas; lookPx = bas != null ? (byte[])bas.Doc.Px.Clone() : null; lookPrev = prev; lookK = k; lookLive = live;
+            if (live) Toast("키 글자는 여기엔 안 보여요. 적용하면 그대로 나와요");
         }
 
         /// <summary>전에 고친 키를 이어서: 바탕은 지금 설정대로 새로 그리고 그 위에 고친 것을 얹어요. from = 어느 모습에서 시작할지.</summary>
@@ -174,9 +178,8 @@ namespace DMNoteKeyViewer
                     if (i == at) { var px = prev.Join(FaceAt(f, w, h, st.W, st.H)); bas = l = new PaintLayer { Doc = new PaintDoc(st.W, st.H, px, (byte[])px.Clone()), Name = l.Name, Visible = l.Visible, Opacity = l.Opacity }; }
                     st.Load(l);
                 }
-                bool live = J.Bool(d, "text", false); int n0 = st.Layers.Count; if (live) { FontLib.SetupText(); AddLabels(st, label, k); }
-                if (st.Layers.Count == 0) return false;
-                BeginLook(st, el, act, bas, prev, st.Layers.Count - n0, live && label.Count == 0, k); return true;
+                                if (st.Layers.Count == 0) return false;
+                BeginLook(st, el, act, bas, prev, J.Bool(d, "text", false), k); return true;
             }
             catch (Exception e) { Main.Log("고치던 키 그림을 못 열었어요: " + e); return false; }
         }
@@ -201,7 +204,7 @@ namespace DMNoteKeyViewer
             float k = Mathf.Clamp(Mathf.Floor(400 / big), 1, 4); // 작은 키도 또렷하게 (정수배라 픽셀이 딱 맞아요)
             PaintStack st; bool show; try { st = LookStack(el, act, k, out show); } catch (Exception e) { Main.Log("키 모습을 그림으로 못 만들었어요: " + e); return false; }
             if (st == null) return false;
-            BeginLook(st, el, act, st.Layers[0], null, st.Layers.Count - 1, show && st.Layers.Count == 1, k);
+            BeginLook(st, el, act, st.Layers[0], null, show, k);
             return true;
         }
 
@@ -211,12 +214,13 @@ namespace DMNoteKeyViewer
         void SaveKeyLook(Dictionary<string, object> el, bool act)
         {
             bool stat = IsStatEl(el), both = !act && !stat && (string.IsNullOrEmpty(J.Str(el, "activeImage")) || PaintWork.Has(el, true) && J.Bool(J.Obj(el, PaintWork.Name(true)), "auto", false)); PaintStack press = null;
-            var work = lookBase != null && paint.Layers.Contains(lookBase) ? PaintWork.Split(lookPx, lookBase.Doc.Px, paint.W, paint.H, lookPrev) : null; PaintLayer pressBase = null; var pressText = new List<PaintLayer>();
-            if (both) try { press = PressedLook(el, work, out pressBase, pressText); } catch (Exception e) { Main.Log("눌린 모습을 못 만들었어요: " + e); }
-            if (WaitFont(paint) || press != null && WaitFont(press)) { Toast("글꼴을 준비하는 중이에요. 잠깐 뒤에 다시 눌러 주세요"); return; } // 지금 저장하면 글자가 빠진 그림이 돼요
+            var work = lookBase != null && paint.Layers.Contains(lookBase) ? PaintWork.Split(lookPx, lookBase.Doc.Px, paint.W, paint.H, lookPrev) : null; PaintLayer pressBase = null;
+            if (both) try { press = PressedLook(el, work, out pressBase); } catch (Exception e) { Main.Log("눌린 모습을 못 만들었어요: " + e); }
+            var words = lookLive ? TextStack(el, act, paint.W, paint.H, lookK) : null; var pressWords = lookLive && press != null ? TextStack(el, true, paint.W, paint.H, lookK) : null;
+            if (WaitFont(paint) || press != null && WaitFont(press) || words != null && WaitFont(words) || pressWords != null && WaitFont(pressWords)) { Toast("글꼴을 준비하는 중이에요. 잠깐 뒤에 다시 눌러 주세요"); return; } // 지금 저장하면 글자가 빠진 그림이 돼요
             var raw = Json.Parse(Json.Write(el)) as Dictionary<string, object>;
-            PutLook(el, act, paint); PutWork(el, act, paint, lookBase, work, lookText.ConvertAll(q => q.Key), TextKept(), lookBlank);
-            if (press != null) { PutLook(el, true, press); if (PutWork(el, true, press, pressBase, work, pressText, TextKept(), lookBlank)) J.Obj(el, PaintWork.Name(true))["auto"] = true; }
+            bool live = lookLive; PutLook(el, act, paint, words); PutWork(el, act, paint, lookBase, work, new List<PaintLayer>(), false, live);
+            if (press != null) { PutLook(el, true, press, pressWords); if (PutWork(el, true, press, pressBase, work, new List<PaintLayer>(), false, live)) J.Obj(el, PaintWork.Name(true))["auto"] = true; }
             // 그림으로 바뀌어도 그림자는 전처럼
             if (J.Obj(raw, "shadow") == null && !act) el["shadow"] = ShadowOf(false);
             if ((act || press != null) && J.Obj(raw, "activeShadow") == null && J.Obj(raw, "shadow") == null) el["activeShadow"] = ShadowOf(true);
@@ -238,9 +242,11 @@ namespace DMNoteKeyViewer
 
         static Dictionary<string, object> ShadowOf(bool act) { return new Dictionary<string, object> { { "enabled", true }, { "color", act ? "rgba(0, 0, 0, 0.32)" : "rgba(0, 0, 0, 0.28)" }, { "offsetX", 0.0 }, { "offsetY", act ? 3.0 : 4.0 }, { "blur", act ? 8.0 : 10.0 } }; }
 
-        void PutLook(Dictionary<string, object> el, bool act, PaintStack st)
+        /// <summary>words = 키 글자. 이 모드에선 따로 그리지만, DM Note에서도 보이게 그림 한 장에는 얹어 둬요.</summary>
+        void PutLook(Dictionary<string, object> el, bool act, PaintStack st, PaintStack words)
         {
-            string rf = ov.AddImage(st.Merged().Encode(0, 0, st.W, st.H), "png", true); var list = WriteLayers(st);
+            var one = st.Merged(); if (words != null) { var t = new PaintStack(st.W, st.H); t.Load(new PaintLayer { Doc = one }); foreach (var l in words.Layers) t.Load(l); one = t.Merged(); }
+            string rf = ov.AddImage(one.Encode(0, 0, st.W, st.H), "png", true); var list = WriteLayers(st);
             el[ImgRefKey(act)] = rf; el[KeyPaint.Mark(act)] = rf;
             if (list == null) el.Remove(KeyLayers(act));
             else el[KeyLayers(act)] = new Dictionary<string, object>
@@ -248,19 +254,6 @@ namespace DMNoteKeyViewer
                 { "source", rf }, { "width", (double)st.W }, { "height", (double)st.H }, { "scale", 1.0 }, { "active", (double)st.Active },
                 { "region", new List<object> { 0.0, 0.0, (double)st.W, (double)st.H } }, { "layers", list },
             };
-        }
-
-        /// <summary>글자 레이어를 하나도 안 건드렸는지 (그러면 글자는 계속 키가 써서 글자색·글꼴·내용이 바뀌어요).</summary>
-        bool TextKept()
-        {
-            if (lookText.Count == 0) return false; int n = paint.Layers.Count;
-            for (int i = lookText.Count - 1; i >= 0; i--)
-            {
-                while (n > 0 && !paint.Layers[n - 1].Visible && paint.Layers[n - 1] != lookText[i].Key) n--; // 꺼 둔 레이어는 위에 있어도 괜찮아요
-                if (n == 0) return false; var l = paint.Layers[--n]; var s = lookText[i].Value;
-                if (l != lookText[i].Key || !l.Visible || l.Opacity < 1 || l.Shape == null || l.Shape != s && !(l.Shape.X == s.X && l.Shape.Y == s.Y && l.Shape.SameLook(s))) return false;
-            }
-            return true;
         }
 
         /// <summary>바탕과 고친 것을 나눠서 저장해요. 바탕 밑에 다른 레이어가 있으면 나눌 수 없어서 그림 한 장으로만 (false).</summary>
@@ -348,22 +341,15 @@ namespace DMNoteKeyViewer
             catch (Exception e) { Main.Log("예전 키 그림을 못 나눴어요: " + e); }
         }
 
-        /// <summary>기본 모습에 한 일을 눌린 모습에도: 바탕·글자는 눌린 색으로, 지우고 그리고 넣은 건 그대로.</summary>
-        PaintStack PressedLook(Dictionary<string, object> el, PaintWork work, out PaintLayer bas, List<PaintLayer> texts)
+        /// <summary>기본 모습에 한 일을 눌린 모습에도: 바탕은 눌린 색으로, 지우고 그리고 넣은 건 그대로.</summary>
+        PaintStack PressedLook(Dictionary<string, object> el, PaintWork work, out PaintLayer bas)
         {
             bas = null; var on = LookStack(el, true, lookK); if (on == null || on.W != paint.W || on.H != paint.H) return null;
             var st = new PaintStack(paint.W, paint.H);
             foreach (var l in paint.Layers)
             {
                 var n = new PaintLayer { Doc = l.Doc, Name = l.Name, Visible = l.Visible, Opacity = l.Opacity, Shape = l.Shape };
-                int ti = lookText.FindIndex(q => q.Key == l); if (ti >= 0) texts.Add(n);
                 if (l == lookBase && work != null) { bas = n; n.Doc = new PaintDoc(st.W, st.H, work.Join(on.Layers[0].Doc.Px)); }
-                else if (ti >= 0 && ti + 1 < on.Layers.Count && l.Shape != null && (l.Shape == lookText[ti].Value || l.Shape.SameLook(lookText[ti].Value)))
-                {
-                    // 글자는 그대로거나 자리만 옮겼으면 눌린 색 글자로
-                    var s = on.Layers[ti + 1].Shape; s = s.Box(s.X + l.Shape.X - lookText[ti].Value.X, s.Y + l.Shape.Y - lookText[ti].Value.Y, 0, 0);
-                    n.Doc = new PaintDoc(st.W, st.H, null); n.Doc.Render(null, s); n.Shape = s;
-                }
                 st.Load(n);
             }
             if (st.Layers.Count == 0) return null;
