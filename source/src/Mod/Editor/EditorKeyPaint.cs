@@ -148,7 +148,9 @@ namespace DMNoteKeyViewer
         PaintStack TextStack(Dictionary<string, object> el, bool act, int w, int h, float k)
         {
             var label = new List<DrawCmd>(); if (ov.CurrentScene == null || ov.CurrentScene.LookOf(el, act, label, true) == null || label.Count == 0) return null;
-            FontLib.SetupText(); var t = new PaintStack(w, h); AddLabels(t, label, k); return t;
+            FontLib.SetupText(); var t = new PaintStack(w, h); AddLabels(t, label, k); t.RefreshText();
+            foreach (var l in t.Layers) if (l.Shape.FontPending) return null; // DM Note용 그림에만 쓰는 거라 글꼴이 아직이면 기다리지 않고 빼요
+            return t;
         }
 
         /// <summary>그림판에 넣고, 저장할 때 견줄 것을 적어 둬요. live = 글자를 키가 계속 써요.</summary>
@@ -156,6 +158,7 @@ namespace DMNoteKeyViewer
         {
             StartPaint(st, el, -1, 1); st.Active = Math.Max(0, st.Layers.IndexOf(bas)); paintKey = act ? 1 : 0; ptool = PT.Pen;
             lookFor = st; lookBase = bas; lookPx = bas != null ? (byte[])bas.Doc.Px.Clone() : null; lookPrev = prev; lookK = k; lookLive = live;
+            if (live) TextStack(el, act, st.W, st.H, k); // 저장할 때 쓰게 글꼴을 미리 불러요
             if (live) Toast("키 글자는 여기엔 안 보여요. 적용하면 그대로 나와요");
         }
 
@@ -217,7 +220,7 @@ namespace DMNoteKeyViewer
             var work = lookBase != null && paint.Layers.Contains(lookBase) ? PaintWork.Split(lookPx, lookBase.Doc.Px, paint.W, paint.H, lookPrev) : null; PaintLayer pressBase = null;
             if (both) try { press = PressedLook(el, work, out pressBase); } catch (Exception e) { Main.Log("눌린 모습을 못 만들었어요: " + e); }
             var words = lookLive ? TextStack(el, act, paint.W, paint.H, lookK) : null; var pressWords = lookLive && press != null ? TextStack(el, true, paint.W, paint.H, lookK) : null;
-            if (WaitFont(paint) || press != null && WaitFont(press) || words != null && WaitFont(words) || pressWords != null && WaitFont(pressWords)) { Toast("글꼴을 준비하는 중이에요. 잠깐 뒤에 다시 눌러 주세요"); return; } // 지금 저장하면 글자가 빠진 그림이 돼요
+            if (WaitFont(paint) || press != null && WaitFont(press)) { Toast("글꼴을 준비하는 중이에요. 잠깐 뒤에 다시 눌러 주세요"); return; } // 지금 저장하면 글자가 빠진 그림이 돼요
             var raw = Json.Parse(Json.Write(el)) as Dictionary<string, object>;
             bool live = lookLive; PutLook(el, act, paint, words); PutWork(el, act, paint, lookBase, work, new List<PaintLayer>(), false, live);
             if (press != null) { PutLook(el, true, press, pressWords); if (PutWork(el, true, press, pressBase, work, new List<PaintLayer>(), false, live)) J.Obj(el, PaintWork.Name(true))["auto"] = true; }

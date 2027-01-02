@@ -789,6 +789,7 @@ namespace DMNoteKeyViewer
 
             const float RowH = 30, Top = 82;
             float foot = WH - 30 - 112 - (anim != null ? 32 : 0); // 아래: 불투명도 + 버튼
+            bool behind = HasBehind; if (behind) foot -= RowH;
             int vis = Mathf.Max(1, Mathf.FloorToInt((foot - Top) / RowH));
             n = paint.Layers.Count;
             layScroll = Mathf.Clamp(layScroll, 0, Mathf.Max(0, n - vis));
@@ -827,6 +828,7 @@ namespace DMNoteKeyViewer
                 if (Ui.Click(eye)) { if (many && picked.Contains(L)) paint.SetVisible(picked, !L.Visible); else paint.SetVisible(i, !L.Visible); return; }
                 if (pDrag == 0 && Ui.Click(r)) { ClickLayer(L, e); pDrag = 6; pStart = e.mousePosition; layPress = row; layDrop = -1; layMoved = false; }
             }
+            if (behind) { BehindRow(x, Top + Mathf.Min(n, vis) * RowH, w, RowH); foot += RowH; }
             if (pDrag == 6 && layMoved && layDrop >= 0) Ui.Fill(Ui.R(x, Top + (layDrop - layScroll) * RowH - 2, w, 2), Ui.Accent);
 
             float fy = foot + 4, op = paint.Cur.Opacity;
@@ -1155,7 +1157,7 @@ namespace DMNoteKeyViewer
             EnsureChecker();
             GUI.DrawTextureWithTexCoords(r, checker, new Rect(0, 0, r.width / (10 * K), r.height / (10 * K)));
             BackDraw(r);
-            PaintBack(r);
+            PaintBack(r); BehindDraw(r);
             if (animPlay && anim != null) { AnimPlayDraw(view); return; }
             paintTex.Draw(Rect.MinMaxRect(a.x, a.y, b.x, b.y), view, pz >= 3);
         }

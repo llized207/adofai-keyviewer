@@ -1867,6 +1867,16 @@ namespace DMNoteKeyViewer.Core
             idx = el.Cam != null ? el.Cam.Order : el.Sprite != null ? el.Sprite.Rt.Def.Order : el.Key.Key.Index;
         }
 
+        /// <summary>그림판의 뒷배경: 이 요소보다 아래에 있는 것만, 그 요소가 똑바로 보이게 돌려서 그려요 (null이면 평소대로).</summary>
+        public Dictionary<string, object> Below;
+
+        /// <summary>그 요소보다 아래에 뭐가 있는지.</summary>
+        public bool AnyBelow(Dictionary<string, object> raw)
+        {
+            for (int i = 0; i < elems.Count; i++) if (elems[i].Key != null && ReferenceEquals(elems[i].Key.Key.Raw, raw)) return i > 0 || BackgroundEnabled && Preset.Background.HasValue;
+            return false;
+        }
+
         public void BuildCommands(double now, List<DrawCmd> cmds)
         {
             cmds.Clear();
@@ -1889,6 +1899,11 @@ namespace DMNoteKeyViewer.Core
             for (int ei = 0; ei < elems.Count; ei++)
             {
                 var el = elems[ei];
+                if (Below != null && el.Key != null && ReferenceEquals(el.Key.Key.Raw, Below))
+                {
+                    var bk = el.Key.Key; if (bk.Rotation != 0) for (int i = 0; i < cmds.Count; i++) { var c = cmds[i]; RotateCmd(ref c, -bk.Rotation, bk.X + bk.W / 2f, bk.Y + bk.H / 2f); cmds[i] = c; }
+                    break;
+                }
                 int first = cmds.Count;
                 // 그룹: 맨 아래 요소 차례에 그룹 그림자를 먼저 다 그려요 (요소 사이엔 그림자가 안 보이게)
                 if (el.Group != null && groupShadowDone.Add(el.Group))
