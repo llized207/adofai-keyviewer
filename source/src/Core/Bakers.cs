@@ -26,6 +26,7 @@ namespace DMNoteKeyViewer.Core
         public static Baked Bake(FaceStyle f, float w, float h, float scale, Img image, int part)
         {
             if (f.Invisible) return null;
+            if (f.Work != null) return PaintWork.Bake(f, w, h, scale, image, part);
             if (f.Background != null && f.Background.Layered != null) f.Background.Layered.Ready(scale);
             if (f.Css != null && f.Css.Draws) return CssBaker.Bake(f, w, h, scale, image, part);
             if (f.Pixel > 0) return BakePixel(f, w, h, scale, image, part);
@@ -158,7 +159,7 @@ namespace DMNoteKeyViewer.Core
         }
 
         /// <summary>키 상자를 g만큼 키운 (음수면 줄인) 둥근 사각형이 이 픽셀을 덮는 비율. 각진 키는 키워도 각지게.</summary>
-        static float LineCov(float x, float y, float w, float h, float r, float g, float scale)
+        internal static float LineCov(float x, float y, float w, float h, float r, float g, float scale)
         {
             if (w + g * 2 <= 0 || h + g * 2 <= 0) return 0;
             return Sdf.Cov(Sdf.RoundRect(x, y, -g, -g, w + g * 2, h + g * 2, r > 0 ? Math.Max(0, r + g) : 0) * scale);

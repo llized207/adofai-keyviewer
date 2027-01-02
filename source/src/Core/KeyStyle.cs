@@ -74,6 +74,8 @@ namespace DMNoteKeyViewer.Core
         public float ImageBrightness = 1f;
         public Paint ImageTint; public float ImageTintMix; // 눌렀을 때 이미지에 입히는 색과 진하기 (검정이면 ImageBrightness로)
 
+        public PaintWork Work; // 그림판에서 고친 것 (바탕은 계속 이 설정대로 그려요)
+        public bool Pictured { get { return Image != null || Work != null; } }
         public bool Square; // 그림이 키 상자 전체를 써요 (라운딩으로 그림 모서리를 안 깎아요. 그림자 모양은 라운딩대로)
         // CSS로 꾸몄을 때
         public CssLook Css; public float Opacity = 1, OffX, OffY; public RGBA? Accent; // 더 그릴 것 / 전체 투명도 / 자리 옮기기 / 그래프·노브 강조색
@@ -169,7 +171,7 @@ namespace DMNoteKeyViewer.Core
         /// <summary>판정 색 불투명도 % (judgeOpacity). 안 정했으면 색만 있는 키는 진하게, 눌렀을 때 이미지가 있는 키는 이미지가 보이게.</summary>
         public static float JudgeOpacity(object raw)
         {
-            bool img = !J.Bool(raw, "activeImageHidden", false) && (!string.IsNullOrEmpty(J.Str(raw, "activeImage")) || !string.IsNullOrEmpty(J.Str(raw, "inactiveImage")));
+            bool img = !J.Bool(raw, "activeImageHidden", false) && !PaintWork.Has(raw, true) && (!string.IsNullOrEmpty(J.Str(raw, "activeImage")) || !string.IsNullOrEmpty(J.Str(raw, "inactiveImage")));
             return Math.Max(0, Math.Min(100, J.Num(raw, "judgeOpacity", img ? 55 : 95)));
         }
 
@@ -208,9 +210,12 @@ namespace DMNoteKeyViewer.Core
             string activeRef = J.Str(r, "activeImage");
             var idleImg = preset.ResolveImage(idleRef);
             var activeImg = preset.ResolveImage(activeRef);
+            bool noPic = active && J.Bool(r, "activeImageHidden", false);
+            f.Work = noPic ? null : PaintWork.Of(r, active, preset);
+            if (f.Work != null) idleImg = activeImg = null; // 이미지가 아니라 키 바탕 위에 얹은 그림
             if (active)
             {
-                if (J.Bool(r, "activeImageHidden", false)) f.Image = null;
+                if (noPic) f.Image = null;
                 else if (activeImg != null) f.Image = activeImg;
                 else if (idleImg != null) {
                     f.Image = idleImg; float mix = ImageDark(r) / 100f; var tint = ImageTint(r);
@@ -291,6 +296,7 @@ namespace DMNoteKeyViewer.Core
 
             f.ShowText = !replace;
             if (k.Css != null) CssFace.Apply(f, k, active);
+            if (f.Work != null) { f.Work.Base = f.Opacity; f.Opacity = 1; f.ShowText &= f.Work.Text; }
             if (painted)
             {
                 // 바탕·테두리·안쪽 그림자·::before는 그림 안에 있고, 바깥 그림자와 자리·시간은 계속 키가

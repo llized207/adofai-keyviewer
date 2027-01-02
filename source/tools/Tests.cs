@@ -1184,6 +1184,30 @@ string tkA = Preset.ImagePrefix + "a", tkC = Preset.ImagePrefix + "c";
             if(az.Count==2&&cz.Count==1){ var nz2=az.First(qz=>!qz.Label); Cz(tg+" 숫자 자리 "+nz2.X+","+nz2.Y+" "+cz[0].X+","+cz[0].Y,nz2.X==cz[0].X&&nz2.Y==cz[0].Y); }
         }
     }
+    // ── 그린 키도 배경색이 바뀌게: 바탕과 그린 것 나누기 ──
+    {
+        Action<string,bool> Cw=(nw1,bw1)=>{ if(!bw1){ fail++; Console.WriteLine("실패 바탕 나누기: "+nw1); } };
+        int ww=120,hw1=80; Func<byte,byte,byte,byte,byte[]> Fl=(r1,g1,bqq,a1)=>{ var z1=new byte[ww*hw1*4]; for(int i=0;i<z1.Length;i+=4){z1[i]=r1;z1[i+1]=g1;z1[i+2]=bqq;z1[i+3]=a1;} return z1; };
+        // 부드러운 가장자리의 지우개(왼쪽)와 빨간 붓(오른쪽)
+        Func<byte[],byte[]> Ed=fc=>{ var z1=(byte[])fc.Clone(); for(int y=0;y<hw1;y++)for(int x=0;x<ww;x++){ int i=(y*ww+x)*4; double d1=Math.Sqrt((x-30)*(x-30)+(y-40)*(y-40)),d2=Math.Sqrt((x-85)*(x-85)+(y-40)*(y-40)); double e1=Math.Max(0,Math.Min(1,20.5-d1)),p1=Math.Max(0,Math.Min(1,20.5-d2));
+            z1[i+3]=(byte)(z1[i+3]*(1-e1)+.5); if(p1>0){ double a0=z1[i+3]/255.0,ao=p1+a0*(1-p1); double[] cl={230,40,60}; for(int q1=0;q1<3;q1++) z1[i+q1]=(byte)((cl[q1]*p1+z1[i+q1]*a0*(1-p1))/ao+.5); z1[i+3]=(byte)(ao*255+.5);} } return z1; };
+        foreach(var c0 in new[]{new byte[]{14,14,17,184},new byte[]{255,255,255,224},new byte[]{90,120,200,255}}){
+            var f0=Fl(c0[0],c0[1],c0[2],c0[3]); var n0=Ed(f0); var w0=PaintWork.Split(f0,n0,ww,hw1,null); Func<byte[],byte[],double> Df=(u1,v1)=>{ double mx=0; for(int i=0;i<u1.Length;i+=4){ for(int q1=0;q1<3;q1++) mx=Math.Max(mx,Math.Abs(u1[i+q1]*u1[i+3]/255.0-v1[i+q1]*v1[i+3]/255.0)); mx=Math.Max(mx,Math.Abs(u1[i+3]-v1[i+3])); } return mx; };
+            double same1=Df(w0.Join(f0),n0); Cw("지금 바탕에서 그대로 "+same1,same1<=2.5);
+            var f2=Fl(40,220,90,255); double new1=Df(w0.Join(f2),Ed(f2)); Cw("새 바탕에서도 새로 그린 것처럼 "+new1,new1<=40); Cw("구멍",w0.Holes());
+            var n3=(byte[])n0.Clone(); for(int y=0;y<10;y++)for(int x=0;x<ww;x++) n3[(y*ww+x)*4+3]=0; var w3=PaintWork.Split(n0,n3,ww,hw1,w0); Cw("이어서 고치기 "+Df(w3.Join(f0),n3),Df(w3.Join(f0),n3)<=3); Cw("두 번째 지운 곳",w3.Join(f2)[3]==0);
+        }
+        // 키에서: 배경색을 바꾸면 안 건드린 곳만, 추가 외곽선은 지운 모양을 따라
+        var fa0=Fl(16,32,48,255); var wk=PaintWork.Split(fa0,Ed(fa0),ww,hw1,null); var pz1=Preset.FromRoot((Dictionary<string,object>)Json.Parse("{}")); string I1=Preset.ImagePrefix;
+        pz1.Images["rf"]=new EmbeddedResource{Id="rf",Data=new PaintDoc(ww,hw1,Ed(fa0)).Encode(0,0,ww,hw1)}; pz1.Images["cu"]=new EmbeddedResource{Id="cu",Data=wk.CutPng()}; pz1.Images["ov"]=new EmbeddedResource{Id="ov",Data=wk.OverPng()};
+        Func<string,Baked> Bk=ex=>{ var r1=(Dictionary<string,object>)Json.Parse("{\"width\":120,\"height\":80,\"borderWidth\":0,\"borderRadius\":0,\"shadow\":{\"enabled\":false},\"inactiveImage\":\""+I1+"rf\",\"idlePainted\":\""+I1+"rf\",\"idlePaintLook\":{\"source\":\""+I1+"rf\",\"cut\":\""+I1+"cu\",\"over\":\""+I1+"ov\",\"text\":true},"+ex+"}"); var fc=KeyStyle.Resolve(new KeyElement{Raw=r1,W=120,H=80},false,pz1); Cw("글자 계속",fc.ShowText&&fc.Work!=null); return KeyBaker.Bake(fc,120,80,2,null); };
+        Func<Baked,float,float,string> At1=(bk,x,y)=>Css.ToHex(bk.Canvas.At((int)((x+bk.PadX)*2),(int)((y+bk.PadY)*2)).ToStraight())+"/"+Math.Round(bk.Canvas.At((int)((x+bk.PadX)*2),(int)((y+bk.PadY)*2)).A,2);
+        var bkz1=Bk("\"backgroundColor\":\"#00ff00\""); Cw("새 배경 "+At1(bkz1,58,5),At1(bkz1,58,5)=="#00FF00/1"); Cw("지운 곳 "+At1(bkz1,30,40),At1(bkz1,30,40).EndsWith("/0")); Cw("그린 곳 "+At1(bkz1,85,40),At1(bkz1,85,40)=="#E6283C/1");
+        var bkz2=Bk("\"backgroundColor\":\"#00ff00\",\"extraBorders\":[{\"width\":4,\"out\":0,\"color\":\"#ffffff\"}]"); Cw("구멍 둘레 선 "+At1(bkz2,52.5f,40),At1(bkz2,52.5f,40)=="#FFFFFF/1"); Cw("구멍 속은 비어 있음",At1(bkz2,46,40).EndsWith("/0")); Cw("바깥 선 "+At1(bkz2,2,2),At1(bkz2,2,2)=="#FFFFFF/1"); Cw("선 안쪽은 배경 "+At1(bkz2,58,40),At1(bkz2,58,40)=="#00FF00/1"); Cw("그린 것 둘레엔 선 없음 "+At1(bkz2,85,40),At1(bkz2,85,40)=="#E6283C/1");
+        var bkz3=Bk("\"backgroundColor\":\"#00ff00\",\"extraBorders\":[{\"width\":4,\"out\":4,\"color\":\"#ffffff\"}]"); Cw("바깥쪽 선은 구멍 속으로 "+At1(bkz3,48,40),At1(bkz3,48,40)=="#FFFFFF/1"&&At1(bkz3,52.5f,40)=="#00FF00/1"&&At1(bkz3,-2,40)=="#FFFFFF/1");
+        var bkz5=Bk("\"paintFollow\":false,\"backgroundColor\":\"#00ff00\",\"extraBorders\":[{\"width\":4,\"out\":0,\"color\":\"#ffffff\"}]"); Cw("따라가기 끄면 상자대로 "+At1(bkz5,52.5f,40),At1(bkz5,52.5f,40)=="#00FF00/1"&&At1(bkz5,2,2)=="#FFFFFF/1"&&At1(bkz5,30,40).EndsWith("/0"));
+        var bkz4=Bk("\"backgroundColor\":\"#00ff00\",\"shadow\":{\"enabled\":true,\"color\":\"#000000\",\"offsetX\":0,\"offsetY\":4,\"blur\":6}"); Cw("구멍 속에 그림자 없음 "+At1(bkz4,30,24),At1(bkz4,30,24).EndsWith("/0")); Cw("바깥 그림자는 있음",!At1(bkz4,60,83).EndsWith("/0"));
+    }
     Console.WriteLine(fail==0 ? "모두 통과" : fail+"개 실패");
     return fail;
   }

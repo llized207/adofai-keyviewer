@@ -478,7 +478,7 @@ namespace DMNoteKeyViewer.Core
 
         static PRGBA Lay(PRGBA u, PRGBA o) { if (o.A <= 0) return u; float k = 1 - o.A; return new PRGBA(o.R + u.R * k, o.G + u.G * k, o.B + u.B * k, o.A + u.A * k); }
 
-        static void Blur(Canvas c, float sigma)
+        internal static void Blur(Canvas c, float sigma)
         {
             int n = Math.Max(1, (int)Math.Ceiling(sigma * 3)); var k = new float[n + 1]; float sum = 0; for (int i = 0; i <= n; i++) { k[i] = (float)Math.Exp(-i * i / (2 * sigma * sigma)); sum += i == 0 ? k[i] : 2 * k[i]; } for (int i = 0; i <= n; i++) k[i] /= sum;
             var tmp = new float[c.W * c.H * 4]; var p = c.Px; int w = c.W, h = c.H;

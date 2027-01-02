@@ -106,6 +106,7 @@ namespace DMNoteKeyViewer
             string rf = J.Str(el, ImgRefKey(act)); bool from = act;
             if (string.IsNullOrEmpty(rf) && act) { rf = J.Str(el, ImgRefKey(false)); from = false; }
             if (string.IsNullOrEmpty(rf) && OpenKeyLook(el, act)) return;
+            UpgradeLook(el, from); if (rf != null && PaintWork.Has(el, from) && OpenLiveLook(el, act, from)) { if (act && !from) Toast("기본 모습에서 시작해요. 눌렸을 때 모습으로 고쳐 주세요"); return; }
             if (string.IsNullOrEmpty(rf))
             {
                 float bw = Mathf.Clamp(J.Num(el, "width", 60), 8, 1000), bh = Mathf.Clamp(J.Num(el, "height", 60), 8, 1000), k = Mathf.Clamp(400 / Mathf.Max(bw, bh), 1, 4); // 작은 키도 또렷하게
@@ -123,32 +124,84 @@ namespace DMNoteKeyViewer
             if (act && !from) Toast("기본 모습에서 시작해요. 눌렸을 때 모습으로 고쳐 주세요");
         }
 
-        // ── 이미지가 없는 키 ── 지금 모습(바탕·글자)을 레이어로 열어요
+        // ── 키 면에서 시작한 그림 ── 지금 모습(바탕·글자)을 레이어로 열고, 저장할 땐 고친 것만 나눠 둬서 배경색 같은 설정이 계속 돼요
         PaintStack lookFor;                 // 키 면에서 시작한 그림판 (다른 걸 열면 저절로 무효)
-        PaintLayer lookBase; byte[] lookPx; float lookK;
+        PaintLayer lookBase; byte[] lookPx; PaintWork lookPrev; float lookK; bool lookBlank; // 바탕 레이어, 열었을 때 픽셀, 그때까지 고친 것, 글자가 원래 없는 키
         readonly List<KeyValuePair<PaintLayer, PaintShape>> lookText = new List<KeyValuePair<PaintLayer, PaintShape>>();
 
-        /// <summary>키의 지금 모습: 바탕 레이어 + 글자 레이어 (줄마다 하나).</summary>
-        PaintStack LookStack(Dictionary<string, object> el, bool act, float k)
+        /// <summary>키의 지금 모습: 바탕 레이어 + 글자 레이어 (줄마다 하나). 바탕에 그린 것은 빼고예요.</summary>
+        PaintStack LookStack(Dictionary<string, object> el, bool act, float k) { bool show; return LookStack(el, act, k, out show); }
+        PaintStack LookStack(Dictionary<string, object> el, bool act, float k, out bool show)
         {
-            var sc = ov.CurrentScene; var label = new List<DrawCmd>(); var f = sc != null ? sc.LookOf(el, act, label) : null; if (f == null) return null;
+            show = false; var sc = ov.CurrentScene; var label = new List<DrawCmd>(); var f = sc != null ? sc.LookOf(el, act, label) : null; if (f == null) return null; show = f.ShowText;
             float w = Mathf.Max(1, J.Num(el, "width", 60)), h = Mathf.Max(1, J.Num(el, "height", 60)); int pw = Mathf.Max(1, Mathf.RoundToInt(w * k)), ph = Mathf.Max(1, Mathf.RoundToInt(h * k));
             FontLib.SetupText(); var st = new PaintStack(pw, ph); var px = KeyPaint.Face(f, w, h, pw, ph);
             st.Load(new PaintLayer { Doc = new PaintDoc(pw, ph, px, (byte[])px.Clone()), Name = Loc.T("키 바탕") });
-            foreach (var c in label) { var s = KeyPaint.Text(c, k); var d = new PaintDoc(pw, ph, null); d.Render(null, s); st.Load(new PaintLayer { Doc = d, Name = Loc.T("텍스트") + " " + st.Layers.Count, Shape = s }); }
+            AddLabels(st, label, k);
             return st;
+        }
+
+        static void AddLabels(PaintStack st, List<DrawCmd> label, float k)
+        {
+            int n = 0; foreach (var c in label) { var s = KeyPaint.Text(c, k); var d = new PaintDoc(st.W, st.H, null); d.Render(null, s); st.Load(new PaintLayer { Doc = d, Name = Loc.T("텍스트") + " " + ++n, Shape = s }); }
+        }
+
+        /// <summary>그림판에 넣고, 저장할 때 견줄 것을 적어 둬요. texts = 글자 레이어 수 (맨 위에 있어요).</summary>
+        void BeginLook(PaintStack st, Dictionary<string, object> el, bool act, PaintLayer bas, PaintWork prev, int texts, bool blank, float k)
+        {
+            StartPaint(st, el, -1, 1); st.Active = Math.Max(0, st.Layers.IndexOf(bas)); paintKey = act ? 1 : 0; ptool = PT.Pen;
+            lookFor = st; lookBase = bas; lookPx = bas != null ? (byte[])bas.Doc.Px.Clone() : null; lookPrev = prev; lookK = k; lookBlank = blank; lookText.Clear();
+            for (int i = st.Layers.Count - texts; i < st.Layers.Count; i++) lookText.Add(new KeyValuePair<PaintLayer, PaintShape>(st.Layers[i], st.Layers[i].Shape));
+            if (IsStatEl(el) && J.Bool(J.Obj(el, "counter") ?? el, "enabled", true)) Toast("숫자는 계속 바뀌어서 여기엔 안 보여요. 저장하면 원래 자리에 그대로 나와요");
+        }
+
+        /// <summary>전에 고친 키를 이어서: 바탕은 지금 설정대로 새로 그리고 그 위에 고친 것을 얹어요. from = 어느 모습에서 시작할지.</summary>
+        bool OpenLiveLook(Dictionary<string, object> el, bool act, bool from)
+        {
+            try
+            {
+                var d = J.Obj(el, PaintWork.Name(from)); string rf = J.Str(el, ImgRefKey(from)); var pl = J.Obj(el, KeyLayers(from)); var label = new List<DrawCmd>();
+                var f = ov.CurrentScene != null ? ov.CurrentScene.LookOf(el, act, label, true) : null; if (f == null) return false;
+                int at = (int)J.Num(d, "base", 0); var skip = new HashSet<int>(); var tl = J.Arr(d, "texts"); if (tl != null) foreach (var o in tl) skip.Add(Convert.ToInt32(o));
+                var prev = at >= 0 ? ReadWork(J.Str(d, "baseCut"), J.Str(d, "baseOver")) : null; if (at >= 0 && prev == null) return false;
+                PaintStack old = pl != null && J.Str(pl, "source") == rf && J.Arr(pl, "layers") != null ? ReadLayers(J.Arr(pl, "layers"), (int)J.Num(pl, "width", 0), (int)J.Num(pl, "height", 0)) : null;
+                if (old == null) { if (prev == null) return false; old = new PaintStack(prev.W, prev.H); old.Load(new PaintLayer { Doc = new PaintDoc(prev.W, prev.H, null), Name = Loc.T("키 바탕") }); at = 0; skip.Clear(); }
+                if (prev != null && (prev.W != old.W || prev.H != old.H)) return false;
+                float w = Mathf.Max(1, J.Num(el, "width", 60)), h = Mathf.Max(1, J.Num(el, "height", 60)), k = old.W / w; var st = new PaintStack(old.W, old.H); PaintLayer bas = null;
+                for (int i = 0; i < old.Layers.Count; i++)
+                {
+                    var l = old.Layers[i]; if (skip.Contains(i)) continue;
+                    if (i == at) { var px = prev.Join(FaceAt(f, w, h, st.W, st.H)); bas = l = new PaintLayer { Doc = new PaintDoc(st.W, st.H, px, (byte[])px.Clone()), Name = l.Name, Visible = l.Visible, Opacity = l.Opacity }; }
+                    st.Load(l);
+                }
+                bool live = J.Bool(d, "text", false); int n0 = st.Layers.Count; if (live) { FontLib.SetupText(); AddLabels(st, label, k); }
+                if (st.Layers.Count == 0) return false;
+                BeginLook(st, el, act, bas, prev, st.Layers.Count - n0, live && label.Count == 0, k); return true;
+            }
+            catch (Exception e) { Main.Log("고치던 키 그림을 못 열었어요: " + e); return false; }
+        }
+
+        PaintWork ReadWork(string cut, string over)
+        {
+            var c = ov.CurrentPreset.ResolveImage(cut); var o = ov.CurrentPreset.ResolveImage(over); var a = c != null ? Png.Decode(c.Data) : null; var b = o != null ? Png.Decode(o.Data) : null;
+            if (a == null || b == null || a.W != b.W || a.H != b.H) return null;
+            var w = new PaintWork(a.W, a.H) { Over = b.Rgba }; for (int i = 0; i < w.Cut.Length; i++) w.Cut[i] = a.Rgba[i * 4]; return w;
+        }
+
+        /// <summary>키 바탕을 이 크기 그림으로 (키 비율이 그 뒤에 바뀌었으면 늘여서).</summary>
+        static byte[] FaceAt(FaceStyle f, float w, float h, int pw, int ph)
+        {
+            int own = Mathf.Max(1, Mathf.RoundToInt(h * pw / w)); if (own == ph) return KeyPaint.Face(f, w, h, pw, ph);
+            return new Img { W = pw, H = own, Rgba = KeyPaint.Face(f, w, h, pw, own) }.Resample(pw, ph).ToRgba32(false);
         }
 
         bool OpenKeyLook(Dictionary<string, object> el, bool act)
         {
             float big = Mathf.Max(J.Num(el, "width", 60), J.Num(el, "height", 60)); if (big > 2000) return false;
             float k = Mathf.Clamp(Mathf.Floor(400 / big), 1, 4); // 작은 키도 또렷하게 (정수배라 픽셀이 딱 맞아요)
-            PaintStack st; try { st = LookStack(el, act, k); } catch (Exception e) { Main.Log("키 모습을 그림으로 못 만들었어요: " + e); return false; }
+            PaintStack st; bool show; try { st = LookStack(el, act, k, out show); } catch (Exception e) { Main.Log("키 모습을 그림으로 못 만들었어요: " + e); return false; }
             if (st == null) return false;
-            StartPaint(st, el, -1, 1); st.Active = 0; paintKey = act ? 1 : 0; ptool = PT.Pen;
-            lookFor = st; lookBase = st.Layers[0]; lookPx = (byte[])lookBase.Doc.Px.Clone(); lookK = k; lookText.Clear();
-            for (int i = 1; i < st.Layers.Count; i++) lookText.Add(new KeyValuePair<PaintLayer, PaintShape>(st.Layers[i], st.Layers[i].Shape));
-            if (IsStatEl(el) && J.Bool(J.Obj(el, "counter") ?? el, "enabled", true)) Toast("숫자는 계속 바뀌어서 여기엔 안 보여요. 저장하면 원래 자리에 그대로 나와요");
+            BeginLook(st, el, act, st.Layers[0], null, st.Layers.Count - 1, show && st.Layers.Count == 1, k);
             return true;
         }
 
@@ -157,11 +210,13 @@ namespace DMNoteKeyViewer
 
         void SaveKeyLook(Dictionary<string, object> el, bool act)
         {
-            bool stat = IsStatEl(el), both = !act && !stat && string.IsNullOrEmpty(J.Str(el, "activeImage")); PaintStack press = null;
-            if (both) try { press = PressedLook(el); } catch (Exception e) { Main.Log("눌린 모습을 못 만들었어요: " + e); }
+            bool stat = IsStatEl(el), both = !act && !stat && (string.IsNullOrEmpty(J.Str(el, "activeImage")) || PaintWork.Has(el, true) && J.Bool(J.Obj(el, PaintWork.Name(true)), "auto", false)); PaintStack press = null;
+            var work = lookBase != null && paint.Layers.Contains(lookBase) ? PaintWork.Split(lookPx, lookBase.Doc.Px, paint.W, paint.H, lookPrev) : null; PaintLayer pressBase = null; var pressText = new List<PaintLayer>();
+            if (both) try { press = PressedLook(el, work, out pressBase, pressText); } catch (Exception e) { Main.Log("눌린 모습을 못 만들었어요: " + e); }
             if (WaitFont(paint) || press != null && WaitFont(press)) { Toast("글꼴을 준비하는 중이에요. 잠깐 뒤에 다시 눌러 주세요"); return; } // 지금 저장하면 글자가 빠진 그림이 돼요
             var raw = Json.Parse(Json.Write(el)) as Dictionary<string, object>;
-            PutLook(el, act, paint); if (press != null) PutLook(el, true, press);
+            PutLook(el, act, paint); PutWork(el, act, paint, lookBase, work, lookText.ConvertAll(q => q.Key), TextKept(), lookBlank);
+            if (press != null) { PutLook(el, true, press); if (PutWork(el, true, press, pressBase, work, pressText, TextKept(), lookBlank)) J.Obj(el, PaintWork.Name(true))["auto"] = true; }
             // 그림으로 바뀌어도 그림자는 전처럼
             if (J.Obj(raw, "shadow") == null && !act) el["shadow"] = ShadowOf(false);
             if ((act || press != null) && J.Obj(raw, "activeShadow") == null && J.Obj(raw, "shadow") == null) el["activeShadow"] = ShadowOf(true);
@@ -195,16 +250,79 @@ namespace DMNoteKeyViewer
             };
         }
 
-        /// <summary>기본 모습에 한 일을 눌린 모습에도: 안 건드린 바탕·글자는 눌린 색으로, 지우고 그리고 넣은 건 그대로.</summary>
-        PaintStack PressedLook(Dictionary<string, object> el)
+        /// <summary>글자 레이어를 하나도 안 건드렸는지 (그러면 글자는 계속 키가 써서 글자색·글꼴·내용이 바뀌어요).</summary>
+        bool TextKept()
         {
-            var on = LookStack(el, true, lookK); if (on == null || on.W != paint.W || on.H != paint.H) return null;
-            var st = new PaintStack(paint.W, paint.H); 
+            if (lookText.Count == 0) return false; int n = paint.Layers.Count;
+            for (int i = lookText.Count - 1; i >= 0; i--)
+            {
+                while (n > 0 && !paint.Layers[n - 1].Visible && paint.Layers[n - 1] != lookText[i].Key) n--; // 꺼 둔 레이어는 위에 있어도 괜찮아요
+                if (n == 0) return false; var l = paint.Layers[--n]; var s = lookText[i].Value;
+                if (l != lookText[i].Key || !l.Visible || l.Opacity < 1 || l.Shape == null || l.Shape != s && !(l.Shape.X == s.X && l.Shape.Y == s.Y && l.Shape.SameLook(s))) return false;
+            }
+            return true;
+        }
+
+        /// <summary>바탕과 고친 것을 나눠서 저장해요. 바탕 밑에 다른 레이어가 있으면 나눌 수 없어서 그림 한 장으로만 (false).</summary>
+        bool PutWork(Dictionary<string, object> el, bool act, PaintStack st, PaintLayer bas, PaintWork work, List<PaintLayer> texts, bool kept, bool blank)
+        {
+            el.Remove(PaintWork.Name(act)); int at = bas != null ? st.Layers.IndexOf(bas) : -1; if (at < 0) work = null;
+            for (int i = 0; i < at; i++) if (st.Layers[i].Visible && st.Layers[i].Opacity > 0) return false;
+            var all = work != null ? work.Clone() : new PaintWork(st.W, st.H); if (work == null) all.Dim(0); else if (!bas.Visible || bas.Opacity < 1) all.Dim(bas.Visible ? bas.Opacity : 0);
+            var ti = new List<object>();
+            for (int i = at + 1; i < st.Layers.Count; i++)
+            {
+                var l = st.Layers[i]; if (kept && texts.Contains(l)) { ti.Add((double)i); continue; }
+                if (l.Visible && l.Opacity > 0) all.Lay(l.Doc.Px, l.Opacity);
+            }
+            string cut = ov.AddImage(all.CutPng(), "png", true), over = ov.AddImage(all.OverPng(), "png", true); bool same = work != null && bas.Visible && bas.Opacity >= 1 && st.Layers.Count - 1 - ti.Count == at;
+            var d = new Dictionary<string, object> { { "source", J.Str(el, ImgRefKey(act)) }, { "cut", cut }, { "over", over }, { "text", kept || blank }, { "base", (double)at }, { "texts", ti } };
+            if (work != null) { d["baseCut"] = same ? cut : ov.AddImage(work.CutPng(), "png", true); d["baseOver"] = same ? over : ov.AddImage(work.OverPng(), "png", true); }
+            el[PaintWork.Name(act)] = d; return true;
+        }
+
+        readonly System.Runtime.CompilerServices.ConditionalWeakTable<Dictionary<string, object>, string> upgraded = new System.Runtime.CompilerServices.ConditionalWeakTable<Dictionary<string, object>, string>();
+
+        /// <summary>4.25~4.28에서 그린 키: 그림 한 장뿐이라 배경색이 안 먹었어요. 지금 설정으로 그린 바탕과 견줘서 나눠 둬요 (보이는 건 그대로).</summary>
+        void UpgradeLook(Dictionary<string, object> el, bool act)
+        {
+            string rf = J.Str(el, ImgRefKey(act)), done; if (string.IsNullOrEmpty(rf) || J.Str(el, KeyPaint.Mark(act)) != rf || PaintWork.Has(el, act) || J.Str(el, "imageMode") == "overlay") return;
+            string id = (act ? "1" : "0") + rf; if (upgraded.TryGetValue(el, out done) && done.Contains(id)) return;
+            var sc = ov.CurrentScene; var label = new List<DrawCmd>(); var f = sc != null ? sc.LookOf(el, act, label, true) : null; if (f == null) return; // 장면이 준비되면 다시
+            upgraded.Remove(el); upgraded.Add(el, done + id);
+            try
+            {
+                var pl = J.Obj(el, KeyLayers(act)); var res = ov.CurrentPreset.ResolveImage(rf); var one = res != null ? Png.Decode(res.Data) : null; if (one == null) return;
+                PaintStack st = pl != null && J.Str(pl, "source") == rf && J.Arr(pl, "layers") != null ? ReadLayers(J.Arr(pl, "layers"), one.W, one.H) : null;
+                if (st == null) { st = new PaintStack(one.W, one.H); st.Load(new PaintLayer { Doc = new PaintDoc(one.W, one.H, one.Rgba), Name = Loc.T("키 바탕") }); }
+                float w = Mathf.Max(1, J.Num(el, "width", 60)), h = Mathf.Max(1, J.Num(el, "height", 60)), k = one.W / w; var now = st.Layers[0].Doc.Px;
+                var was = FaceAt(f, w, h, one.W, one.H); float diff = KeyPaint.Changed(was, now);
+                if (diff > 0.4f)
+                {
+                    // 그린 뒤에 배경색을 바꿔 봤던 키: 그림에 제일 많이 남은 색을 그때의 배경으로 봐요
+                    var g = (FaceStyle)f.Copy(); g.Background = Paint.Of(KeyPaint.Common(now)); var alt = FaceAt(g, w, h, one.W, one.H); if (KeyPaint.Changed(alt, now) < diff) was = alt;
+                }
+                FontLib.SetupText(); var texts = new List<PaintLayer>(); int n = label.Count; bool kept = n > 0 && st.Layers.Count > n;
+                for (int i = 0; i < n && kept; i++)
+                {
+                    var l = st.Layers[st.Layers.Count - n + i]; var s = KeyPaint.Text(label[i], k); var t = l.Shape; texts.Add(l);
+                    kept = l.Visible && l.Opacity >= 1 && t != null && t.IsText && t.Text == s.Text && Math.Abs(t.Fill.R - s.Fill.R) + Math.Abs(t.Fill.G - s.Fill.G) + Math.Abs(t.Fill.B - s.Fill.B) + Math.Abs(t.Fill.T - s.Fill.T) < 4 && Math.Abs(t.Size - s.Size) < 0.01f && Math.Abs(t.X - s.X) < 1.01f && Math.Abs(t.Y - s.Y) < 1.01f;
+                }
+                PutWork(el, act, st, st.Layers[0], PaintWork.Split(was, now, one.W, one.H, null), texts, kept, false);
+            }
+            catch (Exception e) { Main.Log("예전 키 그림을 못 나눴어요: " + e); }
+        }
+
+        /// <summary>기본 모습에 한 일을 눌린 모습에도: 바탕·글자는 눌린 색으로, 지우고 그리고 넣은 건 그대로.</summary>
+        PaintStack PressedLook(Dictionary<string, object> el, PaintWork work, out PaintLayer bas, List<PaintLayer> texts)
+        {
+            bas = null; var on = LookStack(el, true, lookK); if (on == null || on.W != paint.W || on.H != paint.H) return null;
+            var st = new PaintStack(paint.W, paint.H);
             foreach (var l in paint.Layers)
             {
                 var n = new PaintLayer { Doc = l.Doc, Name = l.Name, Visible = l.Visible, Opacity = l.Opacity, Shape = l.Shape };
-                int ti = lookText.FindIndex(q => q.Key == l);
-                if (l == lookBase) n.Doc = new PaintDoc(st.W, st.H, KeyPaint.Carry(lookPx, l.Doc.Px, on.Layers[0].Doc.Px));
+                int ti = lookText.FindIndex(q => q.Key == l); if (ti >= 0) texts.Add(n);
+                if (l == lookBase && work != null) { bas = n; n.Doc = new PaintDoc(st.W, st.H, work.Join(on.Layers[0].Doc.Px)); }
                 else if (ti >= 0 && ti + 1 < on.Layers.Count && l.Shape != null && (l.Shape == lookText[ti].Value || l.Shape.SameLook(lookText[ti].Value)))
                 {
                     // 글자는 그대로거나 자리만 옮겼으면 눌린 색 글자로

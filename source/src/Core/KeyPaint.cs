@@ -17,7 +17,7 @@ namespace DMNoteKeyViewer.Core
         /// <summary>w×h 그림에 키 상자만 (그림자·추가 외곽선은 키가 계속 그려요).</summary>
         public static byte[] Face(FaceStyle look, float kw, float kh, int w, int h)
         {
-            var px = new byte[w * h * 4]; var f = (FaceStyle)look.Copy(); f.Shadow = null; f.Lines = new ExtraLine[0]; f.Invisible = false;
+            var px = new byte[w * h * 4]; var f = (FaceStyle)look.Copy(); if (f.Work != null) { f.Opacity = f.Work.Base; f.Work = null; } f.Shadow = null; f.Lines = new ExtraLine[0]; f.Invisible = false;
             if (look.Invisible) return px;
             float s = w / kw; var b = KeyBaker.Bake(f, kw, kh, s, null, 2); if (b == null) return px;
             int off = (int)Math.Round(b.PadX * s), cw = b.Canvas.W, ch = b.Canvas.H; var all = b.Canvas.ToRgba32(false);
@@ -28,6 +28,21 @@ namespace DMNoteKeyViewer.Core
                     px[o] = all[a]; px[o + 1] = all[a + 1]; px[o + 2] = all[a + 2]; px[o + 3] = f.Opacity < 1 ? (byte)(all[a + 3] * f.Opacity + 0.5f) : all[a + 3];
                 }
             return px;
+        }
+
+        /// <summary>달라진 픽셀 비율 (0~1).</summary>
+        public static float Changed(byte[] a, byte[] b)
+        {
+            int n = 0; for (int i = 0; i < a.Length; i += 4) if (Math.Abs(a[i + 3] - b[i + 3]) > 2 || b[i + 3] > 0 && (Math.Abs(a[i] - b[i]) > 2 || Math.Abs(a[i + 1] - b[i + 1]) > 2 || Math.Abs(a[i + 2] - b[i + 2]) > 2)) n++;
+            return n / (float)Math.Max(1, a.Length / 4);
+        }
+
+        /// <summary>제일 많이 쓰인 색.</summary>
+        public static RGBA Common(byte[] p)
+        {
+            var c = new Dictionary<int, int>(); int top = 0, best = 0;
+            for (int i = 0; i < p.Length; i += 4) { if (p[i + 3] == 0) continue; int k = p[i] | p[i + 1] << 8 | p[i + 2] << 16 | p[i + 3] << 24, n; c.TryGetValue(k, out n); c[k] = ++n; if (n > top) { top = n; best = k; } }
+            return new RGBA((best & 255) / 255f, (best >> 8 & 255) / 255f, (best >> 16 & 255) / 255f, (best >> 24 & 255) / 255f);
         }
 
         static byte B(float v) { return (byte)Math.Max(0, Math.Min(255, v * 255 + 0.5f)); }

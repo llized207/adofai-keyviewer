@@ -1144,6 +1144,7 @@ namespace DMNoteKeyViewer.Core
             new[] { "캠 화이트 밸런스 자동", "Camera auto white balance", "摄像头自动白平衡", "カメラの自動ホワイトバランス" },
             new[] { "이 캠은 캠 자체 화이트 밸런스를 바꿀 수 없어요", "This camera's own white balance can't be changed", "此摄像头不支持调整自身白平衡", "このカメラは本体のホワイトバランスを変更できません" },
             new[] { "숫자는 계속 바뀌어서 여기엔 안 보여요. 저장하면 원래 자리에 그대로 나와요", "The number keeps changing, so it is not shown here. It stays in its place after saving", "数字会不断变化，所以这里不显示。保存后仍在原位", "数字は変わり続けるのでここには出ません。保存すると元の位置に出ます" },
+            new[] { "지운 모양 따라가기", "Follow erased shape", "跟随擦除形状", "消した形に合わせる" },
         };
     }
 }

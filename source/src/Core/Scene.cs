@@ -604,6 +604,7 @@ namespace DMNoteKeyViewer.Core
         /// <summary>키 면을 구울 배율: 이미지가 있으면 원본 픽셀이 다 보이는 데까지 올려요.</summary>
         float FaceScale(FaceStyle f, KeyElement k, Img img)
         {
+            if (f.Work != null && Detail > Scale && !f.Invisible && f.Work.Ready()) { float q = Math.Min(Detail, Math.Max(f.Work.W / k.W, f.Work.H / k.H)); return Math.Max(Scale, q * Cap(k.W * q, k.H * q)); }
             if (Detail <= Scale || img == null || img.Animated || f.Invisible) return Scale;
             float bw = f.Border != null ? f.BorderWidth : 0;
             float s = Math.Min(Detail, ImagePlacement.Compute(f.ImageFit, f.ImageTf, bw, bw, k.W - bw * 2, k.H - bw * 2, img.W, img.H).FullScale(img));
@@ -1455,7 +1456,7 @@ namespace DMNoteKeyViewer.Core
             if (v.MidTex != null && (v.PressTex == null || ReferenceEquals(v.PressTex, v.ActiveTex)))
             {
                 int n = v.MidTex.Length + 1, i = Math.Max(1, Math.Min(n - 1, (int)Math.Round(p * n))) - 1; var m = v.MidBaked; var tex = v.MidTex[i];
-                if (tex != null) { var c = Tex(tex, k.X - m.PadX, k.Y - m.PadY, m.DrawW, m.DrawH, RGBA.White, k.Rotation, cx, cy); c.Crisp = v.IdleFace.Image != null || v.ActiveFace.Image != null; cmds.Add(c); return; }
+                if (tex != null) { var c = Tex(tex, k.X - m.PadX, k.Y - m.PadY, m.DrawW, m.DrawH, RGBA.White, k.Rotation, cx, cy); c.Crisp = v.IdleFace.Pictured || v.ActiveFace.Pictured; cmds.Add(c); return; }
             }
             object ta = v.IdleAnim != null ? v.IdleAnim.At(now) : v.IdleTex, tb = v.PressTex ?? (v.ActiveAnim != null ? v.ActiveAnim.At(now) : v.ActiveTex); var bb = v.PressTex != null ? v.PressB : v.Active;
             float op = v.ActiveFace == null || v.ActiveFace.Invisible || tb == null ? 0 : v.ActiveFace.Image != null && !v.ActiveFace.ImageOverlay ? 0.9f : v.ActiveFace.Background == null ? 0 : Math.Min(0.97f, v.ActiveFace.Background.Representative().A);
@@ -2251,7 +2252,7 @@ namespace DMNoteKeyViewer.Core
                 else if (b != null && tex != null)
                 {
                     var fc = Tex(tex, k.X - b.PadX, k.Y - b.PadY, b.DrawW, b.DrawH, RGBA.White, k.Rotation, cx, cy);
-                    fc.Crisp = v.IdleFace != null && v.IdleFace.Image != null || v.ActiveFace != null && v.ActiveFace.Image != null; // 누를 때 안 흔들리게 두 상태를 같이
+                    fc.Crisp = v.IdleFace != null && v.IdleFace.Pictured || v.ActiveFace != null && v.ActiveFace.Pictured; // 누를 때 안 흔들리게 두 상태를 같이
                     cmds.Add(fc);
                 }
                 if (v.Graph != null) { AddGraph(v, face, cmds); return; }
@@ -2378,17 +2379,24 @@ namespace DMNoteKeyViewer.Core
         }
 
         /// <summary>그림판에서 키를 고칠 때: 이 키가 기본/눌림일 때의 면과 글자 (편집 화면에서만).</summary>
-        public FaceStyle LookOf(Dictionary<string, object> raw, bool active, List<DrawCmd> label)
+        public FaceStyle LookOf(Dictionary<string, object> raw, bool active, List<DrawCmd> label, bool plain = false)
         {
             foreach (var v in LookVis())
             {
                 if (!ReferenceEquals(v.Key.Raw, raw) || v.IdleFace == null) continue;
                 bool pv = PressVisible; var pp = PreviewPressed; float mix = v.Mix;
                 PressVisible = false; PreviewPressed = active ? new HashSet<int> { v.Key.Index } : null; v.Mix = active ? 1 : 0;
-                try { var l = new List<DrawCmd>(); var f = active ? v.ActiveFace : v.IdleFace; if (!f.Invisible) AddTextAndCounter(v, f, 0, l); foreach (var q in l) if (q.Label) { var c = q; c.X -= v.Key.X; c.Y -= v.Key.Y; label.Add(c); } return f; } // 키 왼쪽 위가 0,0
+                try { var l = new List<DrawCmd>(); var f = active ? v.ActiveFace : v.IdleFace; if (plain) f = Plain(v.Key, active); if (!f.Invisible) AddTextAndCounter(v, f, 0, l); foreach (var q in l) if (q.Label) { var c = q; c.X -= v.Key.X; c.Y -= v.Key.Y; label.Add(c); } return f; } // 키 왼쪽 위가 0,0
                 finally { PressVisible = pv; PreviewPressed = pp; v.Mix = mix; }
             }
             return null;
+        }
+
+        /// <summary>넣은 그림이 없을 때의 키 모양.</summary>
+        FaceStyle Plain(KeyElement k, bool active)
+        {
+            var raw = new Dictionary<string, object>(k.Raw); foreach (var n in new[] { "inactiveImage", "activeImage" }) raw.Remove(n);
+            return KeyStyle.Resolve(k.With(raw), active, Preset);
         }
 
         IEnumerable<KeyVis> LookVis() { foreach (var v in keys) yield return v; foreach (var v in statVis) yield return v; }
@@ -2423,7 +2431,7 @@ namespace DMNoteKeyViewer.Core
             var ts = v.Text;
             if (v.ActiveText != null && !v.IsStat && Down(v)) { ts = v.ActiveText; slot = ts.Text ?? ""; if (face.ShowText) label = slot; }
             if (label.Trim().Length == 0 || ts.Opacity <= 0) label = "";
-            if (!face.Square || slot.Trim().Length == 0 || ts.Opacity <= 0) slot = label;
+            if (!face.Square && face.Work == null || slot.Trim().Length == 0 || ts.Opacity <= 0) slot = label;
             bool lBold = ts.Weight >= 600;
 
             int count = counterOn ? CountFor(v) : 0;

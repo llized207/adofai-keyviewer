@@ -208,6 +208,9 @@ namespace DMNoteKeyViewer.Core
         /// <summary>이 탭의 사용자 CSS (안 쓰면 null)와 요소 종류 (null 키·칸, "graph", "knob").</summary>
         public CssSheet Css; public string CssKind;
 
+        /// <summary>설정만 다른 같은 키.</summary>
+        public KeyElement With(Dictionary<string, object> raw) { var k = (KeyElement)MemberwiseClone(); k.Raw = raw; return k; }
+
         public bool HasName { get { return Names.Count > 0; } }
         /// <summary>동시 입력 (match: "all"): 묶인 키를 모두 눌러야 눌림.</summary>
         public bool MatchAll;
@@ -680,6 +683,7 @@ namespace DMNoteKeyViewer.Core
                         if (src != J.Str(d, "baseImage") && src != J.Str(d, "imageOverride")) continue;
                     }
                     if (kv.Key == "idlePaintLayers" && J.Str(kv.Value, "source") != J.Str(d, "inactiveImage")) continue;
+                    if (kv.Key == "idlePaintLook" && J.Str(kv.Value, "source") != J.Str(d, "inactiveImage") || kv.Key == "activePaintLook" && J.Str(kv.Value, "source") != J.Str(d, "activeImage")) continue;
                     if (kv.Key == "activePaintLayers" && J.Str(kv.Value, "source") != J.Str(d, "activeImage")) continue;
                     CollectRefs(kv.Value, into);
                 }

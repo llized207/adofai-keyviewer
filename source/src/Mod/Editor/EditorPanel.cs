@@ -338,6 +338,7 @@ namespace DMNoteKeyViewer
 
         void BuildFaceCards(List<CardDef> cards, Dictionary<string, object> el, bool stat)
         {
+            foreach (var one in SelectedEls()) { UpgradeLook(one, false); UpgradeLook(one, true); }
             var map = new CardDef();
             if (!stat)
             {

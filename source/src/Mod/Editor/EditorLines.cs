@@ -17,6 +17,7 @@ namespace DMNoteKeyViewer
             string key = act ? KeyStyle.ActiveName(ExtraLine.Name) : ExtraLine.Name;
             var list = J.Arr(el, key); var idle = act ? J.Arr(el, ExtraLine.Name) : null;
             var top = new CardDef();
+            if (PaintWork.Has(el, act)) top.Rows.Add(new Row { Kind = RK.Toggle, Label = "지운 모양 따라가기", GetB = () => J.Bool(el, PaintWork.FollowKey, true), SetB = v => { if (v) el.Remove(PaintWork.FollowKey); else el[PaintWork.FollowKey] = false; Changed(); } });
             if (act && list == null && idle != null && idle.Count > 0)
             {
                 // 따로 정하기 전에는 누르기 전 외곽선이 그대로 보여요
